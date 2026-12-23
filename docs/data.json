@@ -121,7 +121,14 @@
    "n_errors": 0
   }
  ],
- "accuracy": [],
+ "accuracy": [
+  {
+   "ts": "2026-12-23T05:05:59Z",
+   "verdict": "open_meteo",
+   "mean_open_meteo": 0.55,
+   "mean_met_norway": 4.35
+  }
+ ],
  "knobs": {
   "backoff_s": 5.0,
   "max_retries": 3,
