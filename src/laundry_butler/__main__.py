@@ -34,6 +34,8 @@ def main(argv=None) -> int:
     fx.add_argument("--lat", type=float, default=DEFAULT_LAT)
     fx.add_argument("--lon", type=float, default=DEFAULT_LON)
     fx.add_argument("--apply", action="store_true", help="実際に変更を適用する")
+    r.add_argument("--window-hours", type=int, default=8,
+                   help="検証対象の予報窓（短いと判定が早く返る）")
     e = sub.add_parser("export", help="runs/accuracyを公開用docs/data.jsonに書き出す")
     e.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
     e.add_argument("--accuracy", type=Path, default=Path("accuracy.jsonl"))
@@ -80,7 +82,7 @@ def main(argv=None) -> int:
         return 0
 
     k = knobs.load()
-    rec = run_once(args.lat, args.lon, k, args.runs)
+    rec = run_once(args.lat, args.lon, k, args.runs, window_hours=args.window_hours)
     print(f"index: {rec['index']['score']} ({rec['index']['verdict']})")
     if rec.get("message"):
         print(f"message: {rec['message']}")

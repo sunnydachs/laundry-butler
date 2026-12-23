@@ -63,22 +63,28 @@ def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
 
 def run_once(lat: float, lon: float, knobs: dict, runs_path: Path,
              now_iso: str | None = None, llm_fn=llm.chat,
-             fetch_om=None, fetch_met=None) -> dict:
-    """fetch_om/fetch_met はテスト注入用（既定は実ソース）。"""
+             fetch_om=None, fetch_met=None, window_hours: int = 8) -> dict:
+    """fetch_om/fetch_met はテスト注入用（既定は実ソース）。
+
+    window_hours: 検証対象の予報窓。短くすると判定がその分だけ早く返る
+    （短サイクル運用。recに保存され、verifyはこの値を使う）。
+    """
     # Conversations: 同じ場所の毎日の実行を1つの会話として集約。
     # IDは英数字とハイフン/アンダースコアのみ（docsの形式制約。ドットは不可）
     tracing.set_conversation(f"laundry_{abs(lat):.0f}_{abs(lon):.0f}")
     # Crons: 開始〜終了を自動記録（例外はerror、正常returnはok）
     with sentry_monitor(monitor_slug=MONITOR_SLUG, monitor_config=MONITOR_CONFIG):
-        return _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met)
+        return _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn,
+                         fetch_om, fetch_met, window_hours)
 
 
-def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met) -> dict:
+def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
+              window_hours: int) -> dict:
     now = now_iso or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     t0 = time.monotonic()
     errors: list = []
-    fetch_om = fetch_om or (lambda: sources.fetch_open_meteo(lat, lon, now))
-    fetch_met = fetch_met or (lambda: sources.fetch_met(lat, lon, now))
+    fetch_om = fetch_om or (lambda: sources.fetch_open_meteo(lat, lon, now, hours=window_hours))
+    fetch_met = fetch_met or (lambda: sources.fetch_met(lat, lon, now, hours=window_hours))
 
     with tracing.agent_span():
         om = _fetch_with_retry(fetch_om, "open_meteo", knobs, errors)
@@ -89,6 +95,7 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met) 
         rec = {
             "ts": now,
             "lat": lat, "lon": lon,
+            "window_hours": window_hours,
             "open_meteo": om, "met_norway": met,
             "errors": errors,
             "trace_id": _current_trace_id(),

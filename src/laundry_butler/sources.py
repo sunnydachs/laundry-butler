@@ -114,9 +114,48 @@ def _get_json(url: str, timeout: float = 15.0) -> dict:
         return json.loads(res.read().decode("utf-8"))
 
 
-def fetch_open_meteo(lat: float, lon: float, now_iso: str, timeout: float = 15.0) -> dict:
-    return parse_open_meteo(_get_json(OPEN_METEO_URL.format(lat=lat, lon=lon), timeout), now_iso)
+def fetch_open_meteo(lat: float, lon: float, now_iso: str, timeout: float = 15.0,
+                     hours: int = WINDOW_HOURS) -> dict:
+    data = _get_json(OPEN_METEO_URL.format(lat=lat, lon=lon), timeout)
+    h = data["hourly"]
+    rows = _window(
+        [{"time": t,
+          "temp_c": h["temperature_2m"][i],
+          "humidity": h["relative_humidity_2m"][i],
+          "precip_prob": h["precipitation_probability"][i],
+          "wind_ms": h["wind_speed_10m"][i]}
+         for i, t in enumerate(h["time"])],
+        now_iso, n=hours,
+    )
+    if not rows:
+        raise ValueError("open-meteo: no forecast rows in window")
+    return {
+        "precip_prob": max((r["precip_prob"] for r in rows if r["precip_prob"] is not None), default=None),
+        "humidity": _mean([r["humidity"] for r in rows]),
+        "wind_ms": _mean([r["wind_ms"] for r in rows]),
+        "temp_c": _mean([r["temp_c"] for r in rows]),
+    }
 
 
-def fetch_met(lat: float, lon: float, now_iso: str, timeout: float = 15.0) -> dict:
-    return parse_met(_get_json(MET_URL.format(lat=lat, lon=lon), timeout), now_iso)
+def fetch_met(lat: float, lon: float, now_iso: str, timeout: float = 15.0,
+              hours: int = WINDOW_HOURS) -> dict:
+    data = _get_json(MET_URL.format(lat=lat, lon=lon), timeout)
+    ts = data["properties"]["timeseries"]
+    rows = _window(
+        [{"time": e["time"],
+          "temp_c": e["data"]["instant"]["details"].get("air_temperature"),
+          "humidity": e["data"]["instant"]["details"].get("relative_humidity"),
+          "wind_ms": e["data"]["instant"]["details"].get("wind_speed"),
+          "precip_prob": _met_prob((e["data"].get("next_1_hours") or e["data"].get("next_6_hours") or {})
+                                   .get("details", {}))}
+         for e in ts],
+        now_iso, n=hours,
+    )
+    if not rows:
+        raise ValueError("met-norway: no forecast rows in window")
+    return {
+        "precip_prob": max((r["precip_prob"] for r in rows if r["precip_prob"] is not None), default=None),
+        "humidity": _mean([r["humidity"] for r in rows]),
+        "wind_ms": _mean([r["wind_ms"] for r in rows]),
+        "temp_c": _mean([r["temp_c"] for r in rows]),
+    }

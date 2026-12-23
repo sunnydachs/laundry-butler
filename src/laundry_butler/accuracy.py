@@ -89,11 +89,15 @@ def window_elapsed(ts_iso: str, hours: int = WINDOW_HOURS, now: datetime | None 
 
 def verify_run(rec: dict, lat: float, lon: float,
                fetch_actual_fn=fetch_actual) -> dict | None:
-    """runs.jsonlの1行を検証。窓が未経過ならNone。"""
-    if not window_elapsed(rec["ts"]):
+    """runs.jsonlの1行を検証。窓が未経過ならNone。
+
+    窓の長さはそのrun自身が記録した window_hours（短サイクル運用対応）。
+    """
+    wh = rec.get("window_hours", WINDOW_HOURS)
+    if not window_elapsed(rec["ts"], hours=wh):
         return None
-    actual = fetch_actual_fn(lat, lon, rec["ts"])
-    out = {"ts": rec["ts"], "window_hours": WINDOW_HOURS, "errors": {}, "verdict": None}
+    actual = fetch_actual_fn(lat, lon, rec["ts"], hours=wh)
+    out = {"ts": rec["ts"], "window_hours": wh, "errors": {}, "verdict": None}
     for key in ("open_meteo", "met_norway"):
         fc = rec.get(key)
         if fc:
@@ -116,7 +120,8 @@ def verify_file(runs_path: Path, out_path: Path, lat: float, lon: float,
         if not line.strip():
             continue
         rec = json.loads(line)
-        if rec["ts"] in done or not window_elapsed(rec["ts"]):
+        if rec["ts"] in done or not window_elapsed(rec["ts"],
+                                                   hours=rec.get("window_hours", WINDOW_HOURS)):
             continue
         out = verify_run(rec, lat, lon, fetch_actual_fn)
         if out is None:
