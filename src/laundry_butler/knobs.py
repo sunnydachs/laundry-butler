@@ -10,7 +10,6 @@ DEFAULTS = {
     "backoff_s": 2.0,        # retry wait seconds (nth retry = backoff_s * n)
     "max_retries": 2,        # extra attempts per source
     "cache_ttl_s": 0,        # forecast cache seconds (0 = disabled)
-    "source_order": ["open_meteo", "met_norway"],  # forecast source priority
 }
 
 ALLOWED = set(DEFAULTS)

@@ -21,7 +21,10 @@ def compute_index(m: dict) -> dict:
             raise ValueError(f"missing metric: {k}")
 
     score = 100.0
-    score -= max(0, m["precip_prob"] - 20) * 0.8      # rain probability
+    # Rain is the dominant factor for laundry: penalty starts at 10% and is
+    # steep (0.9/point). At 50% the score drops to ~64 ("outdoor OK", not
+    # "best"); at 100% it drops to ~19 ("indoor mandatory").
+    score -= max(0, m["precip_prob"] - 10) * 0.9      # rain probability
     score -= max(0, m["humidity"] - 60) * 0.6         # humidity
     wind = m["wind_ms"]
     if wind < 1.0:

@@ -12,7 +12,10 @@ spec = importlib.util.spec_from_file_location(
 vs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vs)
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 32
+# A real 1x1 PNG (PIL is installed in the venv and validates the bytes)
+import base64 as _b64
+PNG = _b64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 
 
 def test_payload_uses_data_url_and_numbered_question(tmp_path):

@@ -6,9 +6,11 @@ Span hierarchy:
       ├── execute_tool met_norway  (gen_ai.execute_tool)
       └── chat z-ai/glm-5.3-flash  (gen_ai.chat)
 
-Privacy: prompt bodies and LLM output are NOT recorded as attributes by
-default (what we send to an external LLM should not also live in the
-trace). What IS recorded: model name, token counts, finish reason, latency.
+Privacy: by default, prompt bodies and LLM output are NOT recorded as
+attributes. What IS always recorded: model name, token counts, finish
+reason, latency. set_messages() opts in to recording bodies for the
+Conversations view — allowed here because this agent's prompts contain
+only weather data, never user input. Revisit if that changes.
 """
 
 import json

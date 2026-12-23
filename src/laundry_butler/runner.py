@@ -43,6 +43,24 @@ def _current_trace_id() -> str | None:
     return tp.split("-")[0] if tp else None
 
 
+# Process-level forecast cache keyed by (source, lat, lon). Lives across
+# runs within one process invocation, so `fix` re-runs can hit cached data.
+_fetch_cache = {}  # {(source, lat, lon): (monotonic_ts, data)}
+
+
+def _cached(fetch_fn, label: str, lat: float, lon: float, cache_ttl_s: float):
+    """Return cached data when fresh, else call fetch_fn and cache it."""
+    if cache_ttl_s <= 0:
+        return fetch_fn()
+    now = time.monotonic()
+    key = (label, lat, lon)
+    if key in _fetch_cache and now - _fetch_cache[key][0] < cache_ttl_s:
+        return _fetch_cache[key][1]
+    data = fetch_fn()
+    _fetch_cache[key] = (now, data)
+    return data
+
+
 def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
     """Retry up to the knob count. Failures accumulate in errors and emit a WARNING log."""
     attempts = 1 + knobs["max_retries"]
@@ -88,8 +106,12 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
     now = now_iso or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     t0 = time.monotonic()
     errors: list = []
-    fetch_om = fetch_om or (lambda: sources.fetch_open_meteo(lat, lon, now, hours=window_hours))
-    fetch_met = fetch_met or (lambda: sources.fetch_met(lat, lon, now, hours=window_hours))
+    fetch_om = fetch_om or (lambda: _cached(
+        lambda: sources.fetch_open_meteo(lat, lon, now, hours=window_hours),
+        "open_meteo", lat, lon, knobs["cache_ttl_s"]))
+    fetch_met = fetch_met or (lambda: _cached(
+        lambda: sources.fetch_met(lat, lon, now, hours=window_hours),
+        "met_norway", lat, lon, knobs["cache_ttl_s"]))
 
     with tracing.agent_span():
         om = _fetch_with_retry(fetch_om, "open_meteo", knobs, errors)
