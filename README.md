@@ -1,0 +1,33 @@
+# Laundry Butler
+
+A two-source laundry-drying index agent, traced end-to-end with [Sentry Agent Tracing](https://docs.sentry.io/platforms/python/agent-tracing/).
+
+It fetches weather from two free, keyless APIs (Open-Meteo, MET Norway), normalizes
+them into one schema (they disagree on units, timezone and vocabulary by default),
+computes a deterministic laundry score, asks an LLM for a one-line morning message,
+and **verifies its own forecasts** against reanalysis actuals — judging which source
+was closer, every cycle.
+
+When Sentry shows tool failures, a bounded fixer reads the issues and adjusts
+exactly four knobs in `knobs.toml` (backoff, retries, cache, source order) —
+never code — re-runs, and reverts the change if the rerun still fails.
+
+## What's here
+
+- `src/laundry_butler/` — the agent: `run` (one cycle), `verify` (forecast vs
+  actual), `fix` (self-repair), `export` (public dashboard data)
+- `docs/` — the static dashboard ([live](https://sunnydachs.github.io/laundry-butler/))
+- `tests/` — 57 tests, all offline (network mocked)
+
+## Sentry surfaces in use
+
+- Agent Tracing: `invoke_agent` → `execute_tool` ×2 → `chat`, with token usage
+- Conversations: daily runs grouped under one conversation id
+- Crons: a monitor that notices if the daily run never happens
+- Model Costs: computed automatically from model ids + token totals
+- Logs: warnings land next to the errors they belong to
+
+## Model
+
+`z-ai/glm-5.3-flash` via NVIDIA NIM (free tier) for the one-line message;
+everything else is deterministic Python.

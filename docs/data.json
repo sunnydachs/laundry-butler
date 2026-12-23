@@ -1,0 +1,134 @@
+{
+ "location": "Tokyo",
+ "generated_from": "runs.jsonl",
+ "latest": {
+  "ts": "2026-12-23T05:05:59Z",
+  "score": 90,
+  "verdict": "外干しベスト",
+  "message": "洗濯日和、外干し推奨。降水確率ゼロで両予報一致、風は弱め。湿度にやや差があるが乾きやすい朝です。",
+  "sources": {
+   "open_meteo": {
+    "precip_prob": 0,
+    "humidity": 49.5,
+    "wind_ms": 0.6,
+    "temp_c": 12.2
+   },
+   "met_norway": {
+    "precip_prob": 0.0,
+    "humidity": 66.3,
+    "wind_ms": 1.4,
+    "temp_c": 10.4
+   }
+  },
+  "comparison": {
+   "agreement": false,
+   "max_diff": {
+    "precip_prob": 0.0,
+    "humidity": 16.8,
+    "wind_ms": 0.8,
+    "temp_c": 1.8
+   }
+  },
+  "llm": {
+   "model": "z-ai/glm-5.3-flash",
+   "input_tokens": 224,
+   "output_tokens": 44,
+   "finish": "stop"
+  },
+  "wall_ms": 3373,
+  "n_errors": 0
+ },
+ "history": [
+  {
+   "ts": "2026-12-23T01:23:56Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T01:24:47Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T01:42:42Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T01:43:15Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T01:46:08Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T01:48:12Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T02:34:49Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T03:34:33Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 99,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-23T05:05:59Z",
+   "score": 90,
+   "verdict": "外干しベスト",
+   "score_open_meteo": 90,
+   "score_met_norway": 100,
+   "agree": false,
+   "n_errors": 0
+  }
+ ],
+ "accuracy": [],
+ "knobs": {
+  "backoff_s": 5.0,
+  "max_retries": 3,
+  "cache_ttl_s": 0,
+  "source_order": [
+   "open_meteo",
+   "met_norway"
+  ]
+ }
+}

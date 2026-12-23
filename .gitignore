@@ -9,3 +9,4 @@ runs.jsonl
 accuracy.jsonl
 docs/data.json
 knobs.toml
+!docs/data.json
