@@ -62,8 +62,9 @@ def run_once(lat: float, lon: float, knobs: dict, runs_path: Path,
              now_iso: str | None = None, llm_fn=llm.chat,
              fetch_om=None, fetch_met=None) -> dict:
     """fetch_om/fetch_met はテスト注入用（既定は実ソース）。"""
-    # Conversations: 同じ場所の毎日の実行を1つの会話として集約
-    tracing.set_conversation(f"laundry-{lat}-{lon}")
+    # Conversations: 同じ場所の毎日の実行を1つの会話として集約。
+    # IDは英数字とハイフン/アンダースコアのみ（docsの形式制約。ドットは不可）
+    tracing.set_conversation(f"laundry_{abs(lat):.0f}_{abs(lon):.0f}")
     # Crons: 開始〜終了を自動記録（例外はerror、正常returnはok）
     with sentry_monitor(monitor_slug=MONITOR_SLUG, monitor_config=MONITOR_CONFIG):
         return _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met)
@@ -123,6 +124,8 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met) 
                        f"out_tokens={out['output_tokens']}, attempt {attempt})")
                 errors.append(msg)
                 logger.warning("llm empty content: %s", msg)
+            # Conversations表示用に本文を記録（天気データのみ・PII無し）
+            tracing.set_messages(span, llm.SYSTEM, prompt, out["content"] or "")
         rec["message"] = (out["content"] or "").strip() or None
         rec["llm"] = {"model": out["model"],
                       "input_tokens": out["input_tokens"],

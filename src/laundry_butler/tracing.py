@@ -133,3 +133,18 @@ def set_usage(span, input_tokens: int, output_tokens: int, response_model: str, 
     span.set_attribute("gen_ai.usage.input_tokens", input_tokens)
     span.set_attribute("gen_ai.usage.output_tokens", output_tokens)
     span.set_attribute("gen_ai.response.finish_reasons", json.dumps([finish]))
+
+
+def set_messages(span, system: str, user_prompt: str, output: str):
+    """Conversations用に本文を記録する（SDK 3.x Manual Instrumentation仕様）。
+
+    プライバシー判断: このagentのプロンプトは天気データのみでユーザー情報を
+    含まないため、本文を送る。ユーザーの入力を扱うようになったら見直すこと。
+    """
+    span.set_attribute("gen_ai.system_instructions", system)
+    span.set_attribute("gen_ai.input.messages", json.dumps(
+        [{"role": "user", "parts": [{"type": "text", "content": user_prompt}]}],
+        ensure_ascii=False))
+    span.set_attribute("gen_ai.output.messages", json.dumps(
+        [{"role": "assistant", "parts": [{"type": "text", "content": output}]}],
+        ensure_ascii=False))
