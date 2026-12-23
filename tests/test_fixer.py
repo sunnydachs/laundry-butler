@@ -48,7 +48,7 @@ def test_apply_change_writes_valid_toml(tmp_path):
     before, after = fixer.apply_change(p, {"backoff_s": 5.0})
     assert "backoff_s = 5.0" in after
     assert knobs.load(p)["backoff_s"] == 5.0
-    assert "cache_ttl_s" in after  # defaults preserved in the output
+    assert "max_retries" in after  # defaults preserved in the output
 
 
 def test_run_fixer_applies_when_rerun_clean(tmp_path):

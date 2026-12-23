@@ -1,4 +1,4 @@
-"""The four knobs the fixer is allowed to tune. knobs.toml overrides defaults.
+"""The two knobs the fixer is allowed to tune. knobs.toml overrides defaults.
 
 The fixer never touches anything else (code is off-limits).
 """
@@ -9,7 +9,6 @@ from pathlib import Path
 DEFAULTS = {
     "backoff_s": 2.0,        # retry wait seconds (nth retry = backoff_s * n)
     "max_retries": 2,        # extra attempts per source
-    "cache_ttl_s": 0,        # forecast cache seconds (0 = disabled)
 }
 
 ALLOWED = set(DEFAULTS)

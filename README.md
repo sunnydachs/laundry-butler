@@ -9,7 +9,7 @@ and **verifies its own forecasts** against reanalysis actuals — judging which 
 was closer, every cycle.
 
 When Sentry shows tool failures, a bounded fixer reads the issues and adjusts
-exactly four knobs in `knobs.toml` (backoff, retries, cache, source order) —
+exactly two knobs in `knobs.toml` (retry backoff and retry count) —
 never code — re-runs, and reverts the change if the rerun still fails.
 
 ## What's here

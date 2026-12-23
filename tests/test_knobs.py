@@ -18,7 +18,7 @@ def test_override_from_toml(tmp_path):
     p.write_text('backoff_s = 5.0\nmax_retries = 3\n')
     k = knobs.load(p)
     assert k["backoff_s"] == 5.0 and k["max_retries"] == 3
-    assert k["cache_ttl_s"] == knobs.DEFAULTS["cache_ttl_s"]
+    assert len(k) == 2  # backoff_s + max_retries only
 
 
 def test_unknown_knob_rejected(tmp_path):

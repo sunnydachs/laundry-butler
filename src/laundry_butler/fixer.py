@@ -1,4 +1,4 @@
-"""The fixer: reads Sentry issues, tunes exactly the four knobs in knobs.toml,
+"""The fixer: reads Sentry issues, tunes exactly the two knobs in knobs.toml,
 and re-runs the agent.
 
 Safety rules (also disclosed in the article):

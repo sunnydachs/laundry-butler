@@ -66,6 +66,21 @@ def test_none_metric_raises_not_defaulted():
         raise AssertionError("should raise on None metric")
 
 
+def test_verdict_wording_at_rain_thresholds():
+    """Hard caps: 30%+ rain forces at most 'indoor recommended';
+    50%+ rain forces 'indoor mandatory', regardless of other metrics."""
+    base = {"humidity": 50, "wind_ms": 3.0, "temp_c": 18}
+    for pp, expect in [(30, "部屋干し推奨"), (50, "部屋干し必至"), (70, "部屋干し必至")]:
+        r = compute_index({**base, "precip_prob": pp})
+        assert r["verdict"] == expect, f"pp={pp}: got {r['verdict']}, want {expect}"
+
+
+def test_verdict_wording_best_conditions():
+    """No rain + good conditions = 'outdoor best'."""
+    r = compute_index({"precip_prob": 5, "humidity": 40, "wind_ms": 3.0, "temp_c": 18})
+    assert r["verdict"] == "外干しベスト"
+
+
 def test_compare_agreement_within_tolerance():
     a = good()
     b = good(precip=a["precip_prob"] + 5, hum=a["humidity"] + 2, wind=a["wind_ms"] + 0.5, temp=a["temp_c"] + 1)

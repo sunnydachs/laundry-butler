@@ -131,7 +131,6 @@
  ],
  "knobs": {
   "backoff_s": 2.0,
-  "max_retries": 2,
-  "cache_ttl_s": 0
+  "max_retries": 2
  }
 }

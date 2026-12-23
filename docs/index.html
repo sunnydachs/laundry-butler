@@ -90,8 +90,7 @@ async function main() {
   <table><tr><th>run (UTC)</th><th>OM score</th><th>MET score</th><th>chosen</th><th>errors</th></tr>
   ${histRows}</table>
   <h2>Current knobs (the only file the fixer may edit)</h2>
-  <pre>backoff_s = ${k.backoff_s}   max_retries = ${k.max_retries}
-cache_ttl_s = ${k.cache_ttl_s}   source_order = ${(k.source_order || []).join(", ")}</pre>
+  <pre>backoff_s = ${k.backoff_s}   max_retries = ${k.max_retries}</pre>
   <p class="muted">Every run and this page's numbers come from the same runs.jsonl.
   Traces, conversations and model costs live in <a href="https://sunnydachs.sentry.io" rel="noopener">Sentry</a>.</p>`;
 }

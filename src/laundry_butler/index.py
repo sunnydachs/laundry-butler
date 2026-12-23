@@ -35,6 +35,12 @@ def compute_index(m: dict) -> dict:
         score -= 5                                     # cold slows drying
 
     score = max(0, min(100, round(score)))
+    # Hard caps: rain probability overrides everything else. Without these,
+    # 50% rain still scored high enough for "best outdoor drying".
+    if m["precip_prob"] >= 50:
+        score = min(score, 29)   # forces "indoor mandatory"
+    elif m["precip_prob"] >= 30:
+        score = min(score, 49)   # at most "indoor recommended"
     # Verdicts are Japanese by design: this agent serves Japanese users.
     if score >= 70:
         verdict = "外干しベスト"
