@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laundry Butler — two-source laundry index</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; background: #0f1420; color: #e8ecf4;
+         margin: 0 auto; max-width: 860px; padding: 24px; line-height: 1.5; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.05rem; color: #9fb3d1; margin-top: 2rem; }
+  .hero { display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
+  .score { font-size: 3.4rem; font-weight: 700; color: #7ee2a8; }
+  .verdict { font-size: 1.3rem; }
+  .muted { color: #8fa1bd; font-size: .9rem; }
+  .cards { display: flex; gap: 16px; flex-wrap: wrap; }
+  .card { background: #182034; border: 1px solid #26314b; border-radius: 10px;
+          padding: 14px 16px; flex: 1 1 240px; }
+  .badge { display: inline-block; padding: 1px 10px; border-radius: 99px;
+           font-size: .85rem; }
+  .agree { background: #143d2b; color: #7ee2a8; }
+  .disagree { background: #4b2a13; color: #ffc98a; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  td, th { border-bottom: 1px solid #26314b; padding: 6px 8px; text-align: left; }
+  code, pre { background: #182034; border-radius: 6px; }
+  pre { padding: 10px; overflow-x: auto; font-size: .85rem; }
+  a { color: #7ab8ff; }
+  .warn { color: #ffc98a; }
+</style>
+</head>
+<body>
+<h1>Laundry Butler</h1>
+<p class="muted">A two-source laundry-drying index for <span id="loc">…</span>.
+One agent, two free weather APIs, one judge. Every run is traced with Sentry Agent Tracing.</p>
+<div id="content">Loading…</div>
+<script>
+const f = (x, d = 1) => (x === null || x === undefined) ? "—" : Number(x).toFixed(d);
+function esc(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }
+
+async function main() {
+  const r = await fetch("./data.json");
+  const d = await r.json();
+  document.getElementById("loc").textContent = d.location || "…";
+  const L = d.latest;
+  if (!L) { document.getElementById("content").innerHTML = "<p>No runs yet.</p>"; return; }
+
+  const src = (name, label) => {
+    const m = L.sources[name];
+    if (!m) return `<div class="card"><strong>${label}</strong><p class="warn">no data (failed or skipped)</p></div>`;
+    return `<div class="card"><strong>${label}</strong>
+      <p>temp ${f(m.temp_c)}°C · humidity ${f(m.humidity, 0)}% · wind ${f(m.wind_ms)} m/s · rain ${f(m.precip_prob, 0)}%</p></div>`;
+  };
+  const agree = L.comparison ? L.comparison.agreement : null;
+  const badge = agree === null ? "" :
+    `<span class="badge ${agree ? "agree" : "disagree"}">${agree ? "sources agree" : "sources disagree"}</span>`;
+
+  const accRows = (d.accuracy || []).map(a =>
+    `<tr><td>${esc(a.ts.slice(0, 16).replace("T", " "))}</td>
+     <td>${f(a.mean_open_meteo, 2)}</td><td>${f(a.mean_met_norway, 2)}</td>
+     <td>${esc(a.verdict ?? "—")}</td></tr>`).join("");
+  const histRows = (d.history || []).slice().reverse().map(h =>
+    `<tr><td>${esc(h.ts.slice(5, 16).replace("T", " "))}</td>
+     <td>${h.score_open_meteo ?? "—"}</td><td>${h.score_met_norway ?? "—"}</td>
+     <td>${h.score} (${esc(h.verdict)})</td>
+     <td>${h.n_errors ? `<span class="warn">${h.n_errors}</span>` : "0"}</td></tr>`).join("");
+  const k = d.knobs || {};
+
+  document.getElementById("content").innerHTML = `
+  <div class="hero">
+    <div class="score">${L.score}</div>
+    <div><div class="verdict">${esc(L.verdict)}</div>
+    <div class="muted">${esc(L.message ?? "")}</div>
+    <div class="muted">${esc(L.ts.replace("T", " "))} UTC · ${(L.wall_ms / 1000).toFixed(1)}s · tokens in/out ${L.llm?.input_tokens ?? "—"}/${L.llm?.output_tokens ?? "—"} · ${badge}</div></div>
+  </div>
+  <h2>Two forecast sources, same normalization</h2>
+  <div class="cards">${src("open_meteo", "Open-Meteo")}${src("met_norway", "MET Norway")}</div>
+  <h2>Forecast accuracy (window vs reanalysis)</h2>
+  <table><tr><th>run (UTC)</th><th>Open-Meteo mean err</th><th>MET mean err</th><th>closer</th></tr>
+  ${accRows || "<tr><td colspan=4 class=muted>no verified windows yet</td></tr>"}</table>
+  <h2>Recent runs</h2>
+  <table><tr><th>run (UTC)</th><th>OM score</th><th>MET score</th><th>chosen</th><th>errors</th></tr>
+  ${histRows}</table>
+  <h2>Current knobs (the only file the fixer may edit)</h2>
+  <pre>backoff_s = ${k.backoff_s}   max_retries = ${k.max_retries}
+cache_ttl_s = ${k.cache_ttl_s}   source_order = ${(k.source_order || []).join(", ")}</pre>
+  <p class="muted">Every run and this page's numbers come from the same runs.jsonl.
+  Traces, conversations and model costs live in <a href="https://sunnydachs.sentry.io" rel="noopener">Sentry</a>.</p>`;
+}
+main().catch(e => { document.getElementById("content").innerHTML = `<p class="warn">failed to load data.json</p>`; });
+</script>
+</body>
+</html>

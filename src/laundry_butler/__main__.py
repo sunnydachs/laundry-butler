@@ -34,6 +34,11 @@ def main(argv=None) -> int:
     fx.add_argument("--lat", type=float, default=DEFAULT_LAT)
     fx.add_argument("--lon", type=float, default=DEFAULT_LON)
     fx.add_argument("--apply", action="store_true", help="実際に変更を適用する")
+    e = sub.add_parser("export", help="runs/accuracyを公開用docs/data.jsonに書き出す")
+    e.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
+    e.add_argument("--accuracy", type=Path, default=Path("accuracy.jsonl"))
+    e.add_argument("--knobs", type=Path, default=Path("knobs.toml"))
+    e.add_argument("--out", type=Path, default=Path("docs/data.json"))
     sub.add_parser("crash-test", help="意図的な例外を1回投げる（導入確認用）")
     args = ap.parse_args(argv)
 
@@ -65,6 +70,13 @@ def main(argv=None) -> int:
             print(out["before"], end="")
             print("--- after ---")
             print(out["after"], end="")
+        return 0
+
+    if args.cmd == "export":
+        from laundry_butler import export
+        public = export.export_file(args.runs, args.accuracy, args.knobs, args.out)
+        print(f"exported: {args.out} (runs={len(public.get('history', []))}, "
+              f"accuracy={len(public.get('accuracy', []))})")
         return 0
 
     k = knobs.load()

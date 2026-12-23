@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 *.sqlite
 .env
+
+runs.jsonl
+accuracy.jsonl
+docs/data.json
