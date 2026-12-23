@@ -1,0 +1,23 @@
+Trace — a28875e51e244acfa0543bed9b32e424
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+╭───────────┬───────────────────────────────────────────────────╮
+│ Root      │ [gen_ai.invoke_agent] invoke_agent Laundry Butler │
+│ Duration  │ 5.28s                                             │
+│ Spans     │ 7                                                 │
+│ Projects  │ laundry-butler                                    │
+│ Started   │ 2026-12-23 10:46:08                               │
+│ Replay ID │ none                                              │
+╰───────────┴───────────────────────────────────────────────────╯
+
+─── Span Tree ───
+
+Trace — a28875e51e244acfa0543bed9b32e424
+└─ gen_ai.invoke_agent — invoke_agent Laundry Butler  (5.2s)  b034cebaf1bae1f4
+   ├─ gen_ai.execute_tool — execute_tool open_meteo  (1s)  a8a66d34cfac8627
+   │  └─ http.client — GET https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.76&hourly=temperature_2m%2Crelative_humidity_2m%2Cprecipitation_probability%2Cwind_speed_10m&forecast_days=1&wind_speed_unit=ms&timezone=UTC  (1s)  8dd7d17230d775ff
+   ├─ gen_ai.execute_tool — execute_tool met_norway  (1.4s)  98d2135fd634e33e
+   │  └─ http.client — GET https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=35.68&lon=139.76  (1.4s)  a4eec853c058751c
+   └─ gen_ai.chat — chat z-ai/glm-5.3-flash  (2.7s)  bfc6d48bf9318670
+      └─ http.client — POST https://integrate.api.nvidia.com/v1/chat/completions  (2.7s)  a0b068f81a7c1750
+
+Filtered to project 'laundry-butler'. Full trace: sentry trace view sunnydachs/a28875e51e244acfa0543bed9b32e424
