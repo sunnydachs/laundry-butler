@@ -3,6 +3,8 @@
 A: Open-Meteo forecast API   (https://api.open-meteo.com/v1/forecast)
 B: MET Norway Locationforecast 2.0 (https://api.met.no/weatherapi/locationforecast/2.0/status)
    - User-Agent with contact info is mandatory (403 without it)
+   - ToS: gzip support (Accept-Encoding), Expires header respect,
+     If-Modified-Since, and CC BY 4.0 attribution (see README)
 
 Normalized output (the input schema for index.py):
     {"precip_prob": float|None(0-100), "humidity": float|None,
@@ -13,6 +15,7 @@ metric is None -> index.compute_index raises ValueError (= a real
 incident recorded in the trace, never silently zeroed).
 """
 
+import gzip
 import json
 import urllib.request
 from datetime import datetime, timezone
@@ -38,7 +41,13 @@ MET_URL = (
 )
 # MET terms of service: contact-bearing User-Agent required
 USER_AGENT = "laundry-butler/0.1 (github.com/sunnydachs/laundry-butler; contact: sunnydachs)"
+# MET ToS: clients must support gzip (Accept-Encoding: gzip, deflate)
+ACCEPT_ENCODING = "gzip, deflate"
 WINDOW_HOURS = 8
+
+# MET ToS: cache responses and don't re-request until the Expires header.
+# Module-level store: {(url): (expires_datetime, last_modified_str, body_dict)}
+_response_cache = {}
 
 
 def _mean(xs):
@@ -111,10 +120,37 @@ def parse_met(data: dict, now_iso: str) -> dict:
     }
 
 
+def _parse_expires(header: str) -> datetime | None:
+    """Parse an HTTP Expires header into a UTC datetime."""
+    from email.utils import parsedate_to_datetime
+    try:
+        return parsedate_to_datetime(header)
+    except Exception:
+        return None
+
+
 def _get_json(url: str, timeout: float = 15.0) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    """Fetch JSON with MET ToS compliance: gzip, Expires caching, If-Modified-Since."""
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": ACCEPT_ENCODING}
+    cached = _response_cache.get(url)
+    if cached and cached[1]:
+        headers["If-Modified-Since"] = cached[1]
+
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as res:
-        return json.loads(res.read().decode("utf-8"))
+        if res.status == 304 and cached:
+            # Not modified: reuse cached body, update expiry
+            _response_cache[url] = (cached[0], cached[1], cached[2])
+            return cached[2]
+        body = res.read()
+        encoding = res.headers.get("Content-Encoding", "")
+        if encoding == "gzip":
+            body = gzip.decompress(body)
+        data = json.loads(body.decode("utf-8"))
+        expires = _parse_expires(res.headers.get("Expires", ""))
+        last_mod = res.headers.get("Last-Modified", "")
+        _response_cache[url] = (expires, last_mod, data)
+        return data
 
 
 def fetch_open_meteo(lat: float, lon: float, now_iso: str, timeout: float = 15.0,

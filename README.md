@@ -31,3 +31,13 @@ never code — re-runs, and reverts the change if the rerun still fails.
 
 `z-ai/glm-5.3-flash` via NVIDIA NIM (free tier) for the one-line message;
 everything else is deterministic Python.
+
+## Attribution
+
+- Weather data from [MET Norway](https://api.met.no/) (CC BY 4.0) and
+  [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, non-commercial).
+- Sentry Agent Tracing by [Sentry](https://sentry.io/).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

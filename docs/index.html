@@ -92,7 +92,9 @@ async function main() {
   <h2>Current knobs (the only file the fixer may edit)</h2>
   <pre>backoff_s = ${k.backoff_s}   max_retries = ${k.max_retries}</pre>
   <p class="muted">Every run and this page's numbers come from the same runs.jsonl.
-  Traces, conversations and model costs live in <a href="https://sunnydachs.sentry.io" rel="noopener">Sentry</a>.</p>`;
+  Traces, conversations and model costs live in <a href="https://sunnydachs.sentry.io" rel="noopener">Sentry</a>.
+  Weather data: <a href="https://api.met.no/" rel="noopener">MET Norway</a> (CC BY 4.0) ·
+  <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (CC BY 4.0).</p>`;
 }
 main().catch(e => { document.getElementById("content").innerHTML = `<p class="warn">failed to load data.json</p>`; });
 </script>
