@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Two-source laundry index agent, traced with Sentry Agent Tracing"
 requires-python = ">=3.11"
 dependencies = [
-    "sentry-sdk>=2.0",
+    "sentry-sdk>=3.0",
 ]
 
 [project.optional-dependencies]
