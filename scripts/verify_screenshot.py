@@ -24,7 +24,12 @@ import urllib.error
 import urllib.request
 
 NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+# 実測(2026-12-23): NVIDIA側のcontent safety screeningが落ちていると、NIM直結も
+# OpenRouterのnvidia/*も一括で503になる（raw errorに "content safety screening
+# is temporarily unavailable"）。その場合は非NVIDIA経由へフォールバックする。
+OPENROUTER_MODEL = "particle-ai/particle-1:free"  # 無料・6.8s・実画像の読み取りを検定済み
 RETRY_CODES = (503, 500, 429)
 MAX_EDGE = 2400  # これを超える画像は縮小（503/500対策・スキル実測）
 
@@ -55,17 +60,28 @@ def build_payload(image_paths: list[str], question: str, model: str) -> dict:
 
 
 def ask(image_paths: list[str], question: str, model: str = DEFAULT_MODEL,
-        attempts: int = 5, key: str | None = None) -> dict:
-    """1リクエスト。一時障害はバックオフ付きリトライ。最終失敗は例外。"""
-    key = key or os.environ.get("NVIDIA_API_KEY")
-    if not key:
-        raise RuntimeError("NVIDIA_API_KEY is not set")
+        attempts: int = 5, key: str | None = None, provider: str = "nim") -> dict:
+    """1リクエスト。一時障害はバックオフ付きリトライ。最終失敗は例外。
+
+    provider="openrouter" はNVIDIA側障害時のフォールバック（非NVIDIA経由の
+    無料visionモデルへ。鍵はOPENROUTER_API_KEY）。
+    """
+    if provider == "openrouter":
+        key = key or os.environ.get("OPENROUTER_API_KEY")
+        if not key:
+            raise RuntimeError("OPENROUTER_API_KEY is not set")
+        url, model = OPENROUTER_URL, (model if model != DEFAULT_MODEL else OPENROUTER_MODEL)
+    else:
+        key = key or os.environ.get("NVIDIA_API_KEY")
+        if not key:
+            raise RuntimeError("NVIDIA_API_KEY is not set")
+        url = NIM_URL
     payload = build_payload(image_paths, question, model)
     last_err = None
     for i in range(attempts):
         try:
             req = urllib.request.Request(
-                NIM_URL, data=json.dumps(payload).encode(),
+                url, data=json.dumps(payload).encode(),
                 headers={"Authorization": f"Bearer {key}",
                          "Content-Type": "application/json",
                          "Accept": "application/json"})
@@ -90,8 +106,10 @@ def main(argv=None) -> int:
     ap.add_argument("--question", required=True,
                     help="番号付きの質問（正解が検定できる形で聞く）")
     ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--provider", default="nim", choices=("nim", "openrouter"),
+                    help="openrouter はNVIDIA側が503のときのフォールバック")
     args = ap.parse_args(argv)
-    out = ask(args.images, args.question, args.model)
+    out = ask(args.images, args.question, args.model, provider=args.provider)
     print(f"model: {out['model']} finish: {out['finish']}")
     print(out["content"])
     return 0 if out["content"].strip() else 1
