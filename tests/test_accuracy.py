@@ -42,6 +42,8 @@ def test_fetch_actual_uses_window_and_mm_mapping():
     payload = om_payload()
     saved = {}
     class Res:
+        status = 200
+        headers = {"Content-Encoding": "", "Expires": "", "Last-Modified": ""}
         def __enter__(self):
             return self
         def __exit__(self, *a):
@@ -51,6 +53,7 @@ def test_fetch_actual_uses_window_and_mm_mapping():
     def fake_urlopen(req, timeout=15.0):
         saved["url"] = req.full_url
         return Res()
+    accuracy.sources._response_cache.clear()
     import unittest.mock as mock
     with mock.patch.object(accuracy.sources.urllib.request, "urlopen", fake_urlopen):
         # 窓を固定時刻にする（実時刻に依存させない）

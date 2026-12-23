@@ -85,10 +85,14 @@ def test_empty_window_raises():
         raise AssertionError("should raise on empty window")
 
 
-def test_fetch_open_meteo_sends_request_and_parses():
-    captured = {}
+def _mock_res(payload):
+    """Mock response with the header attributes _get_json now reads (ToS)."""
+    import io
 
     class Res:
+        status = 200
+        headers = {"Content-Encoding": "", "Expires": "", "Last-Modified": ""}
+
         def __enter__(self):
             return self
 
@@ -96,12 +100,25 @@ def test_fetch_open_meteo_sends_request_and_parses():
             return False
 
         def read(self):
-            return json.dumps(om_payload()).encode()
+            return json.dumps(payload).encode()
+
+        # Some code paths iterate headers as (k, v) pairs
+        def __iter__(self):
+            return iter([])
+
+    return Res()
+
+
+def test_fetch_open_meteo_sends_request_and_parses():
+    captured = {}
+    sources._response_cache.clear()
 
     def fake_urlopen(req, timeout=15.0):
         captured["url"] = req.full_url
         captured["ua"] = req.headers.get("User-agent")
-        return Res()
+        # MET ToS: clients must advertise gzip support
+        captured["accept_encoding"] = req.headers.get("Accept-encoding")
+        return _mock_res(om_payload())
 
     with mock.patch.object(sources.urllib.request, "urlopen", fake_urlopen):
         out = sources.fetch_open_meteo(35.68, 139.76, NOW)
@@ -111,13 +128,37 @@ def test_fetch_open_meteo_sends_request_and_parses():
     # 単位と時間軸はMET側と揃える（km/h・現地時刻のまま混ぜない）
     assert "wind_speed_unit=ms" in captured["url"]
     assert "timezone=UTC" in captured["url"]
+    assert captured["accept_encoding"] == "gzip, deflate"  # MET ToS
     assert out["wind_ms"] == 3.0
 
 
 def test_fetch_met_sends_contact_ua():
     captured = {}
+    sources._response_cache.clear()
 
-    class Res:
+    def fake_urlopen(req, timeout=15.0):
+        captured["ua"] = req.headers.get("User-agent")
+        return _mock_res(met_payload())
+
+    with mock.patch.object(sources.urllib.request, "urlopen", fake_urlopen):
+        sources.fetch_met(35.68, 139.76, NOW)
+
+    assert "laundry-butler" in (captured["ua"] or "")
+    assert "contact" in (captured["ua"] or "")  # MET規約: 連絡先必須
+
+
+def test_gzip_response_is_decompressed():
+    """MET ToS requires gzip support; a gzipped body must be transparently decompressed."""
+    import gzip as _gzip
+    sources._response_cache.clear()
+
+    class GzippedRes:
+        status = 200
+        headers = {"Content-Encoding": "gzip", "Expires": "", "Last-Modified": ""}
+
+        def __init__(self, payload):
+            self._body = _gzip.compress(json.dumps(payload).encode())
+
         def __enter__(self):
             return self
 
@@ -125,17 +166,49 @@ def test_fetch_met_sends_contact_ua():
             return False
 
         def read(self):
-            return json.dumps(met_payload()).encode()
+            return self._body
 
     def fake_urlopen(req, timeout=15.0):
-        captured["ua"] = req.headers.get("User-agent")
+        return GzippedRes(om_payload())
+
+    with mock.patch.object(sources.urllib.request, "urlopen", fake_urlopen):
+        out = sources.fetch_open_meteo(35.68, 139.76, NOW)
+    assert out["wind_ms"] == 3.0
+
+
+def test_expires_cache_skips_network_until_expiry():
+    """MET ToS: do not repeat requests until the Expires header time."""
+    from datetime import datetime, timedelta, timezone as _tz
+    sources._response_cache.clear()
+    calls = []
+
+    class Res:
+        status = 200
+        headers = {
+            "Content-Encoding": "",
+            "Expires": (datetime.now(_tz.utc) + timedelta(hours=1))
+                       .strftime("%a, %d %b %Y %H:%M:%S GMT"),
+            "Last-Modified": datetime.now(_tz.utc).strftime("%a, %d %b %Y %H:%M:%S GMT"),
+        }
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            calls.append(1)
+            return json.dumps(om_payload()).encode()
+
+    def fake_urlopen(req, timeout=15.0):
         return Res()
 
     with mock.patch.object(sources.urllib.request, "urlopen", fake_urlopen):
-        sources.fetch_met(35.68, 139.76, NOW)
+        sources.fetch_open_meteo(35.68, 139.76, NOW)
+        sources.fetch_open_meteo(35.68, 139.76, NOW)
 
-    assert "laundry-butler" in (captured["ua"] or "")
-    assert "contact" in (captured["ua"] or "")  # MET規約: 連絡先必須
+    assert len(calls) == 1  # second call served from cache (Expires not reached)
 
 
 if __name__ == "__main__":

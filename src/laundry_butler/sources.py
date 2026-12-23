@@ -130,9 +130,17 @@ def _parse_expires(header: str) -> datetime | None:
 
 
 def _get_json(url: str, timeout: float = 15.0) -> dict:
-    """Fetch JSON with MET ToS compliance: gzip, Expires caching, If-Modified-Since."""
+    """Fetch JSON with MET ToS compliance: gzip, Expires caching, If-Modified-Since.
+    
+    Per MET ToS: never repeat requests until the Expires header time.
+    """
+    from datetime import datetime, timezone as _tz
     headers = {"User-Agent": USER_AGENT, "Accept-Encoding": ACCEPT_ENCODING}
     cached = _response_cache.get(url)
+    if cached and cached[0]:  # cached and has Expires
+        if datetime.now(_tz.utc) < cached[0]:
+            # Expires not reached: return cached data without network call
+            return cached[2]
     if cached and cached[1]:
         headers["If-Modified-Since"] = cached[1]
 
