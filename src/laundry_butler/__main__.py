@@ -1,6 +1,7 @@
-"""CLI: python -m laundry_butler run|crash-test。
+"""CLI: python -m laundry_butler run|verify|fix|export|crash-test.
 
-crash-test は Sentry導入確認用の一時トリガ（SDKのinitを通った上で本物の例外を投げる）。
+crash-test raises one real exception through the app's Sentry init
+(onboarding verification trigger).
 """
 
 import argparse
@@ -12,36 +13,36 @@ from pathlib import Path
 from laundry_butler import knobs, tracing
 from laundry_butler.runner import run_once
 
-DEFAULT_LAT, DEFAULT_LON = 35.68, 139.76  # Tokyo。--lat/--lon で変える
+DEFAULT_LAT, DEFAULT_LON = 35.68, 139.76  # Tokyo; override with --lat/--lon
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="laundry")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run", help="1回実行して runs.jsonl に追記")
+    r = sub.add_parser("run", help="one cycle; appends to runs.jsonl")
     r.add_argument("--lat", type=float, default=DEFAULT_LAT)
     r.add_argument("--lon", type=float, default=DEFAULT_LON)
     r.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
-    v = sub.add_parser("verify", help="予報を実測と照合して accuracy.jsonl に追記（冪等）")
+    v = sub.add_parser("verify", help="check forecasts against actuals (idempotent)")
     v.add_argument("--lat", type=float, default=DEFAULT_LAT)
     v.add_argument("--lon", type=float, default=DEFAULT_LON)
     v.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
     v.add_argument("--out", type=Path, default=Path("accuracy.jsonl"))
-    fx = sub.add_parser("fix", help="Sentryの障害を読みツマミを直して再実行（既定はdry-run）")
+    fx = sub.add_parser("fix", help="read Sentry issues, tune knobs, re-run (dry-run default)")
     fx.add_argument("--org-project", default="sunnydachs/laundry-butler")
     fx.add_argument("--knobs", type=Path, default=Path("knobs.toml"))
     fx.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
     fx.add_argument("--lat", type=float, default=DEFAULT_LAT)
     fx.add_argument("--lon", type=float, default=DEFAULT_LON)
-    fx.add_argument("--apply", action="store_true", help="実際に変更を適用する")
+    fx.add_argument("--apply", action="store_true", help="actually apply the change")
     r.add_argument("--window-hours", type=int, default=8,
-                   help="検証対象の予報窓（短いと判定が早く返る）")
-    e = sub.add_parser("export", help="runs/accuracyを公開用docs/data.jsonに書き出す")
+                   help="forecast verification window (shorter = faster verdicts)")
+    e = sub.add_parser("export", help="write public docs/data.json from runs/accuracy")
     e.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
     e.add_argument("--accuracy", type=Path, default=Path("accuracy.jsonl"))
     e.add_argument("--knobs", type=Path, default=Path("knobs.toml"))
     e.add_argument("--out", type=Path, default=Path("docs/data.json"))
-    sub.add_parser("crash-test", help="意図的な例外を1回投げる（導入確認用）")
+    sub.add_parser("crash-test", help="raise one intentional exception (setup check)")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")

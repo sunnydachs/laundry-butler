@@ -36,6 +36,15 @@ One agent, two free weather APIs, one judge. Every run is traced with Sentry Age
 <script>
 const f = (x, d = 1) => (x === null || x === undefined) ? "—" : Number(x).toFixed(d);
 function esc(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }
+// Verdicts are Japanese by design (the agent serves Japanese users).
+// English labels are shown alongside for the international audience.
+const VERDICT_EN = {
+  "外干しベスト": "outdoor drying — best",
+  "外干しOK": "outdoor drying — OK",
+  "部屋干し推奨": "indoor drying — recommended",
+  "部屋干し必至": "indoor drying — mandatory",
+};
+const vlabel = v => esc(v) + (VERDICT_EN[v] ? ` <span class="muted">(${VERDICT_EN[v]})</span>` : "");
 
 async function main() {
   const r = await fetch("./data.json");
@@ -61,14 +70,14 @@ async function main() {
   const histRows = (d.history || []).slice().reverse().map(h =>
     `<tr><td>${esc(h.ts.slice(5, 16).replace("T", " "))}</td>
      <td>${h.score_open_meteo ?? "—"}</td><td>${h.score_met_norway ?? "—"}</td>
-     <td>${h.score} (${esc(h.verdict)})</td>
+     <td>${h.score} — ${vlabel(h.verdict)}</td>
      <td>${h.n_errors ? `<span class="warn">${h.n_errors}</span>` : "0"}</td></tr>`).join("");
   const k = d.knobs || {};
 
   document.getElementById("content").innerHTML = `
   <div class="hero">
     <div class="score">${L.score}</div>
-    <div><div class="verdict">${esc(L.verdict)}</div>
+    <div><div class="verdict">${vlabel(L.verdict)}</div>
     <div class="muted">${esc(L.message ?? "")}</div>
     <div class="muted">${esc(L.ts.replace("T", " "))} UTC · ${(L.wall_ms / 1000).toFixed(1)}s · tokens in/out ${L.llm?.input_tokens ?? "—"}/${L.llm?.output_tokens ?? "—"} · ${badge}</div></div>
   </div>

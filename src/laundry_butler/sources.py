@@ -1,15 +1,16 @@
-"""天気ソース2種（鍵なし・無料）。正規化して同一形式で返す。
+"""Two keyless weather sources, normalized to one schema.
 
 A: Open-Meteo forecast API   (https://api.open-meteo.com/v1/forecast)
 B: MET Norway Locationforecast 2.0 (https://api.met.no/weatherapi/locationforecast/2.0/status)
-   - User-Agent に連絡先が必須（無いと403）
+   - User-Agent with contact info is mandatory (403 without it)
 
-出力の正規化形（index.py の入力）:
+Normalized output (the input schema for index.py):
     {"precip_prob": float|None(0-100), "humidity": float|None,
      "wind_ms": float|None, "temp_c": float|None}
-「次の8時間」の窓で集計: 降水確率=最大値, その他=平均値。
-窓内が全て欠けたらその指標は None → index.compute_index が ValueError
-（= 実障害としてトレースに残る。黙って0にしない）。
+Aggregated over the "next 8 hours" window: rain probability = max,
+everything else = mean. If every value in the window is missing, the
+metric is None -> index.compute_index raises ValueError (= a real
+incident recorded in the trace, never silently zeroed).
 """
 
 import json
@@ -18,7 +19,7 @@ from datetime import datetime, timezone
 
 
 def _t(s: str) -> datetime:
-    """ISO文字列をdatetimeへ。書式混在(T10:00 / T10:00:00Z)を吸収し、naiveはUTC扱い。"""
+    """Parse ISO strings; absorbs format mixing (T10:00 vs T10:00:00Z)."""
     dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
@@ -27,14 +28,15 @@ OPEN_METEO_URL = (
     "?latitude={lat}&longitude={lon}"
     "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,wind_speed_10m"
     "&forecast_days=1"
-    # 正規化: MET(m/s・UTC)と揃える。デフォルトはkm/h・現地時刻で、混ぜると比較が壊れる
+    # Normalize: match MET (m/s, UTC). Defaults are km/h and local time,
+    # which silently breaks cross-source comparison.
     "&wind_speed_unit=ms&timezone=UTC"
 )
 MET_URL = (
     "https://api.met.no/weatherapi/locationforecast/2.0/compact"
     "?lat={lat}&lon={lon}"
 )
-# MET利用規約: 連絡先つきUA必須
+# MET terms of service: contact-bearing User-Agent required
 USER_AGENT = "laundry-butler/0.1 (github.com/sunnydachs/laundry-butler; contact: sunnydachs)"
 WINDOW_HOURS = 8
 
@@ -45,7 +47,7 @@ def _mean(xs):
 
 
 def _window(entries, now_iso, n=WINDOW_HOURS):
-    """[{time, ...}] から now 以降 n 件を返す（datetime比較・書式混在OK）。"""
+    """Return the first n entries at or after now (datetime comparison)."""
     now = _t(now_iso)
     return [e for e in entries if _t(e["time"]) >= now][:n]
 
@@ -71,9 +73,10 @@ def parse_open_meteo(data: dict, now_iso: str) -> dict:
     }
 
 
-# METは降水「確率」でなくmm量を返し、確率は晴れ時には欠ける。
-# 欠けている場合は固定換算で rain-risk(%) にする。換算式は記事で明示する（定義公開）。
-MET_MM_FULL = 0.5  # 0.5mm/h で100%とみなす
+# MET returns precipitation as mm amounts, not probabilities, and omits
+# the probability entirely in dry conditions. When missing, derive a
+# rain-risk percentage with a fixed mapping (disclosed in the article).
+MET_MM_FULL = 0.5  # 0.5 mm/h counts as 100%
 
 
 def _met_prob(details: dict) -> float | None:

@@ -1,23 +1,24 @@
-"""fixerが直してよい「4つのツマミ」。knobs.toml があれば上書き（無ければ既定値）。
+"""The four knobs the fixer is allowed to tune. knobs.toml overrides defaults.
 
-fixerはこの4つ以外を絶対に変えない（コードは触らない）。
+The fixer never touches anything else (code is off-limits).
 """
 
 import tomllib
 from pathlib import Path
 
 DEFAULTS = {
-    "backoff_s": 2.0,        # リトライ待ち秒（指数: n回目 = backoff_s * n）
-    "max_retries": 2,        # 1ソースあたりの追加試行回数
-    "cache_ttl_s": 0,        # 予報キャッシュ秒（0=使わない）
-    "source_order": ["open_meteo", "met_norway"],  # 予報ソースの優先順
+    "backoff_s": 2.0,        # retry wait seconds (nth retry = backoff_s * n)
+    "max_retries": 2,        # extra attempts per source
+    "cache_ttl_s": 0,        # forecast cache seconds (0 = disabled)
+    "source_order": ["open_meteo", "met_norway"],  # forecast source priority
 }
 
 ALLOWED = set(DEFAULTS)
 
 
 def load(path: Path | None = None) -> dict:
-    """既定値に knobs.toml の上書きを合成。未知のキーと型は拒否（黙って通さない）。"""
+    """Merge defaults with knobs.toml overrides. Unknown keys and wrong types
+    are rejected (never silently accepted)."""
     knobs = dict(DEFAULTS)
     p = path or Path("knobs.toml")
     if p.exists():

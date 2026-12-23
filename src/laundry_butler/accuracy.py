@@ -1,8 +1,11 @@
-"""的中判定: 予報(2ソース) vs 実測(Open-Meteo past_days) を同じ正規化で比較。
+"""Accuracy verdicts: forecasts (2 sources) vs actuals (Open-Meteo past_days),
+compared under the same normalization.
 
-「実測」の定義（記事に明記）: Open-Meteoの再解析値。地上の観測値ではない。
-判定は2ソースの予報値を同じ8時間窓・同じ正規化で実測と比較する。
-降水量の実測はmm量で来るため、既存の固定換算（0.5mm/h=100%）で確率化する。
+Definition of "actuals" (disclosed in the article): Open-Meteo reanalysis
+values, not ground-station observations. Both sources' forecasts are compared
+against the same 8-hour window under the same normalization. Actual
+precipitation arrives as mm amounts, so it is converted to probability with
+the same fixed mapping used for MET forecasts (0.5 mm/h = 100%).
 """
 
 import json
@@ -12,8 +15,8 @@ from pathlib import Path
 from laundry_butler import sources
 
 WINDOW_HOURS = 8
-ACTUAL_MM_FULL = 0.5  # 0.5mm/h で100%（MET換算と同じ定義・記事で明示）
-TIE_EPS = 0.1         # 平均誤差の差がこれ未満なら引き分け
+ACTUAL_MM_FULL = 0.5  # 0.5 mm/h = 100% (same definition as the MET mapping)
+TIE_EPS = 0.1         # mean-error difference below this counts as a tie
 METRICS = ("temp_c", "humidity", "wind_ms", "precip_prob")
 
 ACTUAL_URL = (
@@ -33,7 +36,7 @@ def _actual_prob(mm) -> float | None:
 
 def fetch_actual(lat: float, lon: float, start_iso: str,
                  hours: int = WINDOW_HOURS, timeout: float = 15.0) -> dict:
-    """start時点からhours時間の実測を、予報と同じ正規化形式で返す。"""
+    """Actuals for `hours` from start, in the same normalized shape as forecasts."""
     data = sources._get_json(ACTUAL_URL.format(lat=lat, lon=lon), timeout)
     h = data["hourly"]
     rows = sources._window(
@@ -57,7 +60,7 @@ def fetch_actual(lat: float, lon: float, start_iso: str,
 
 
 def compare_to_actual(forecast: dict, actual: dict) -> dict:
-    """1ソースの予報誤差。欠けた組はスキップ（黙って0にしない）。"""
+    """Per-source forecast error. Missing pairs are skipped (never zeroed)."""
     errs = {}
     for k in METRICS:
         f, a = forecast.get(k), actual.get(k)
@@ -69,7 +72,7 @@ def compare_to_actual(forecast: dict, actual: dict) -> dict:
 
 
 def judge(om: dict | None, met: dict | None) -> str | None:
-    """どちらのソースが実測に近いか。判定できない場合はNone。"""
+    """Which source was closer to the actuals. None when undecidable."""
     if om and om.get("mean") is not None and met and met.get("mean") is not None:
         if abs(om["mean"] - met["mean"]) < TIE_EPS:
             return "tie"
@@ -89,9 +92,10 @@ def window_elapsed(ts_iso: str, hours: int = WINDOW_HOURS, now: datetime | None 
 
 def verify_run(rec: dict, lat: float, lon: float,
                fetch_actual_fn=fetch_actual) -> dict | None:
-    """runs.jsonlの1行を検証。窓が未経過ならNone。
+    """Verify one runs.jsonl row. None when the window has not elapsed yet.
 
-    窓の長さはそのrun自身が記録した window_hours（短サイクル運用対応）。
+    The window length comes from the run's own window_hours (short-cycle
+    operation).
     """
     wh = rec.get("window_hours", WINDOW_HOURS)
     if not window_elapsed(rec["ts"], hours=wh):
@@ -109,7 +113,7 @@ def verify_run(rec: dict, lat: float, lon: float,
 
 def verify_file(runs_path: Path, out_path: Path, lat: float, lon: float,
                 fetch_actual_fn=fetch_actual) -> list[dict]:
-    """runs.jsonlの未検証・窓経過行を全て検証してaccuracy.jsonlに追記（冪等）。"""
+    """Verify all unverified, window-elapsed rows in runs.jsonl (idempotent)."""
     done = set()
     if out_path.exists():
         for line in out_path.read_text().splitlines():

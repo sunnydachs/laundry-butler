@@ -1,9 +1,9 @@
-"""公開用データの書き出し: runs/accuracy → docs/data.json。
+"""Public data export: runs/accuracy -> docs/data.json.
 
-セキュリティ規則（公開ページに載せてよいものだけ）:
-- 緯度経度は載せない（「Tokyo」ラベルのみ）。自宅位置の推測を防ぐ
-- trace_id・DSN・鍵・絶対パスは載せない
-- 載せるのは指数・判定・誤差・ツマミ値・トークン数などの集計のみ
+Security rules (what may appear on the public page):
+- No coordinates (a "Tokyo" label only). Prevents home-location inference.
+- No trace ids, DSNs, keys, or absolute paths.
+- Aggregates only: index, verdict, error means, knob values, token counts.
 """
 
 import json

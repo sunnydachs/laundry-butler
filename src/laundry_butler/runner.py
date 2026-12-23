@@ -1,8 +1,10 @@
-"""watcher本体: 2ソース取得→正規化→比較→指数→LLMで1行→runs.jsonlに記録。
+"""The watcher: fetch two sources -> normalize -> compare -> index -> LLM
+one-liner -> append runs.jsonl.
 
-全部が invoke_agent スパンの子としてトレースされる。
-ソースの障害はツマミ(backoff/retries)に従ってリトライし、尽きたら
-「1ソース欠損」を記録して続行（両方死んだら ValueError＝実障害）。
+Everything runs as children of the invoke_agent span. Source failures retry
+according to the knobs (backoff/retries); when retries are exhausted, the
+source is recorded as "missing" and the run continues (both sources failing
+raises ValueError = a real incident).
 """
 
 import json
@@ -18,8 +20,9 @@ from laundry_butler import index, llm, sources, tracing
 
 logger = logging.getLogger("laundry_butler")
 
-# Sentry Crons: 「毎朝の実行が失敗した・走らなかった」を検知するmonitor設定。
-# 実際の定期実行(スケジューラ)は後日。monitorは最初のcheck-inで自動作成される。
+# Sentry Crons: detects "the daily run failed" or "never ran at all".
+# The actual scheduler is a later step; the monitor is auto-created on
+# the first check-in.
 MONITOR_SLUG = "laundry-daily"
 MONITOR_CONFIG = {
     "schedule": {"type": "crontab", "value": "30 9 * * *"},
@@ -31,16 +34,17 @@ MONITOR_CONFIG = {
 
 
 def _current_trace_id() -> str | None:
-    """現在のトレースID（agentスパン内で呼ぶ）。トレース外ではNone。
+    """Current trace id (call INSIDE the agent span). None outside a trace.
 
-    get_traceparent()は "trace_id-span_id" 形式を返す（実測: [1]はスパンIDだった）。
+    get_traceparent() returns "trace_id-span_id" (measured: [1] is the
+    span id, not the trace id).
     """
     tp = sentry_sdk.get_traceparent()
     return tp.split("-")[0] if tp else None
 
 
 def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
-    """knobsの回数だけリトライ。失敗記録は errors に積み、WARNINGログにも出す。"""
+    """Retry up to the knob count. Failures accumulate in errors and emit a WARNING log."""
     attempts = 1 + knobs["max_retries"]
     for i in range(attempts):
         try:
@@ -53,8 +57,9 @@ def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
             errors.append(msg)
             logger.warning("source fetch failed: %s", msg)
             if i == attempts - 1:
-                # 最終失敗はSentryのIssueにする（fixerが読める唯一の経路。
-                # スパンのerror.typeだけではIssueにならない）
+                # Promote the final failure to a Sentry Issue (the only path
+                # the fixer can read; a span's error.type alone never
+                # becomes an Issue).
                 sentry_sdk.capture_exception(e)
                 break
             time.sleep(knobs["backoff_s"] * (i + 1))
@@ -64,15 +69,15 @@ def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
 def run_once(lat: float, lon: float, knobs: dict, runs_path: Path,
              now_iso: str | None = None, llm_fn=llm.chat,
              fetch_om=None, fetch_met=None, window_hours: int = 8) -> dict:
-    """fetch_om/fetch_met はテスト注入用（既定は実ソース）。
+    """fetch_om/fetch_met are test-injection points (default: real sources).
 
-    window_hours: 検証対象の予報窓。短くすると判定がその分だけ早く返る
-    （短サイクル運用。recに保存され、verifyはこの値を使う）。
+    window_hours: the forecast verification window. Shorter windows return
+    verdicts sooner (short-cycle operation); stored per run and used by verify.
     """
-    # Conversations: 同じ場所の毎日の実行を1つの会話として集約。
-    # IDは英数字とハイフン/アンダースコアのみ（docsの形式制約。ドットは不可）
+    # Conversations: group daily runs at the same location into one conversation.
+    # IDs are alphanumeric + hyphens/underscores only (docs constraint; no dots).
     tracing.set_conversation(f"laundry_{abs(lat):.0f}_{abs(lon):.0f}")
-    # Crons: 開始〜終了を自動記録（例外はerror、正常returnはok）
+    # Crons: start-to-finish recorded automatically (error on exception, ok on return)
     with sentry_monitor(monitor_slug=MONITOR_SLUG, monitor_config=MONITOR_CONFIG):
         return _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn,
                          fetch_om, fetch_met, window_hours)
@@ -90,8 +95,9 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
         om = _fetch_with_retry(fetch_om, "open_meteo", knobs, errors)
         met = _fetch_with_retry(fetch_met, "met_norway", knobs, errors)
 
-        # trace_idはagentスパンの中で取る（3.xのspans-onlyモードでは
-        # トップレベルスパンが各自トレースを持つ。スパン外で取ると別IDになる）
+        # Capture trace_id INSIDE the agent span: in SDK 3.x spans-only mode
+        # every top-level span owns its own trace, so reading it after the
+        # span exits yields a different id (measured).
         rec = {
             "ts": now,
             "lat": lat, "lon": lon,
@@ -101,7 +107,8 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
             "trace_id": _current_trace_id(),
         }
 
-        # 指数（両ソースそれぞれ）と一致判定。片方欠けでももう一方で判定は出せる。
+        # Index per source + agreement check. One source missing still
+        # allows a verdict from the other.
         if om:
             rec["index_open_meteo"] = index.compute_index(om)
         if met:
@@ -113,8 +120,9 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
             raise ValueError("all weather sources failed")
         rec["index"] = chosen
 
-        # LLMで朝の一言（1回呼び・トークンを記録・本文はトレースに残さない）。
-        # 空応答（reasoningで予算消滅）は実障害として検知し1回だけ再試行する。
+        # LLM one-liner (single call; tokens recorded; bodies not in the trace
+        # except via set_messages below). Empty responses (reasoning budget
+        # exhaustion) are detected as real incidents and retried once.
         brief = {
             "index": chosen,
             "sources": {k: rec.get(k) for k in ("open_meteo", "met_norway")},
@@ -134,7 +142,7 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
                        f"out_tokens={out['output_tokens']}, attempt {attempt})")
                 errors.append(msg)
                 logger.warning("llm empty content: %s", msg)
-            # Conversations表示用に本文を記録（天気データのみ・PII無し）
+            # Record bodies for the Conversations view (weather data only, no PII)
             tracing.set_messages(span, llm.SYSTEM, prompt, out["content"] or "")
         rec["message"] = (out["content"] or "").strip() or None
         rec["llm"] = {"model": out["model"],

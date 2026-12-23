@@ -1,10 +1,12 @@
-"""fixer: Sentryの障害を読み、knobs.tomlの4ツマミだけを直して再実行する。
+"""The fixer: reads Sentry issues, tunes exactly the four knobs in knobs.toml,
+and re-runs the agent.
 
-安全の規則（記事にも明記する）:
-- コードは絶対に触らない。触れるのは knobs.toml の4キーのみ
-- 変更は必ず before/after のdiffとして出力（人間がレビューできる）
-- 再実行して改善しなければ自動で元に戻す（1回のA/B）
-- Sentryの読み取りは sentry CLI（認証済み）に任せる。パスワードは使わない
+Safety rules (also disclosed in the article):
+- Never touches code. Only the four keys in knobs.toml.
+- Every change is printed as a before/after diff (human-reviewable).
+- After applying, the agent is re-run once; if the rerun still fails, the
+  change is automatically reverted (one A/B cycle).
+- Sentry reads go through the authenticated sentry CLI. No passwords involved.
 """
 
 import json
@@ -13,16 +15,17 @@ from pathlib import Path
 
 from laundry_butler import knobs, runner
 
-# どの障害シグナルをどのツマミに映射するか（v0はルールベース・決定的）。
-# HTTPErrorも対象: 一時的な上流障害は待ち+リトライで回復する。恒久的な
-# エラー(400等)は再実行でも失敗するため自動でrevertする（安全設計）。
+# Which incident signals map to which knobs (v0: rule-based, deterministic).
+# HTTPError is included: transient upstream failures recover with wait+retry.
+# Permanent errors (e.g. 400) fail the rerun too and are auto-reverted.
 RETRY_SIGNALS = ("429", "too many requests", "timeout", "readtimeout", "httperror")
 
 
 def read_issues(org_project: str) -> list[dict]:
-    """sentry CLIで未解決issueを取得（認証はCLIが持っている）。テストでは注入する。
+    """Unresolved issues via the sentry CLI (auth handled by the CLI).
 
-    CLIの--jsonは {"data": [...]} 形式で返ることがある（実測）ので両対応。
+    The CLI's --json sometimes returns a {"data": [...]} wrapper (measured),
+    so both shapes are handled.
     """
     out = subprocess.run(
         ["sentry", "issue", "list", org_project, "--json"],
@@ -37,9 +40,9 @@ def read_issues(org_project: str) -> list[dict]:
 
 
 def decide(issues: list[dict], current: dict) -> dict | None:
-    """issueのタイトルから、適用すべきツマミ変更を1つ返す（なければNone）。
+    """Map issue titles to one knob change. None when nothing applies.
 
-    ダウングレードはしない（現値より緩い方向のみ）。
+    Never downgrades: only loosens toward the target values.
     """
     titles = " ".join(str(i.get("title", "")) for i in issues).lower()
     if not any(s in titles for s in RETRY_SIGNALS):
@@ -56,7 +59,7 @@ def decide(issues: list[dict], current: dict) -> dict | None:
 
 
 def to_toml(current: dict) -> str:
-    """knobs辞書をTOMLテキストへ（キーはアルファベット順で安定）。"""
+    """Serialize a knobs dict to TOML text (keys sorted for stability)."""
     lines = []
     for k in sorted(current):
         v = current[k]
@@ -71,7 +74,7 @@ def to_toml(current: dict) -> str:
 
 
 def apply_change(knobs_path: Path, change: dict) -> tuple[str, str]:
-    """ツマミ変更をknobs.tomlに書き込み、(before, after) を返す。"""
+    """Write the knob change to knobs.toml. Returns (before, after) texts."""
     current = knobs.load(knobs_path)
     before = to_toml(current)
     merged = {**current, **change}
@@ -83,7 +86,7 @@ def apply_change(knobs_path: Path, change: dict) -> tuple[str, str]:
 def run_fixer(org_project: str, knobs_path: Path, runs_path: Path,
               lat: float, lon: float, dry_run: bool = False,
               reader=read_issues, rerun=None) -> dict:
-    """読む→決める→（dry-runでなければ）直す→再実行→改善しなければ戻す。"""
+    """Read -> decide -> (unless dry-run) apply -> rerun -> revert if not improved."""
     issues = reader(org_project)
     current = knobs.load(knobs_path)
     decision = decide(issues, current)

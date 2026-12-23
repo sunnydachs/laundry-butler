@@ -130,12 +130,8 @@
   }
  ],
  "knobs": {
-  "backoff_s": 5.0,
-  "max_retries": 3,
-  "cache_ttl_s": 0,
-  "source_order": [
-   "open_meteo",
-   "met_norway"
-  ]
+  "backoff_s": 2.0,
+  "max_retries": 2,
+  "cache_ttl_s": 0
  }
 }
