@@ -6,15 +6,41 @@
 """
 
 import json
+import logging
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sentry_sdk
+from sentry_sdk import monitor as sentry_monitor
+
 from laundry_butler import index, llm, sources, tracing
+
+logger = logging.getLogger("laundry_butler")
+
+# Sentry Crons: 「毎朝の実行が失敗した・走らなかった」を検知するmonitor設定。
+# 実際の定期実行(スケジューラ)は後日。monitorは最初のcheck-inで自動作成される。
+MONITOR_SLUG = "laundry-daily"
+MONITOR_CONFIG = {
+    "schedule": {"type": "crontab", "value": "30 9 * * *"},
+    "timezone": "Asia/Tokyo",
+    "checkin_margin": 30,
+    "max_runtime": 300,
+    "failure_issue_threshold": 2,
+}
+
+
+def _current_trace_id() -> str | None:
+    """現在のトレースID（agentスパン内で呼ぶ）。トレース外ではNone。
+
+    get_traceparent()は "trace_id-span_id" 形式を返す（実測: [1]はスパンIDだった）。
+    """
+    tp = sentry_sdk.get_traceparent()
+    return tp.split("-")[0] if tp else None
 
 
 def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
-    """knobsの回数だけリトライ。失敗記録は errors に積む（トレースの実障害）。"""
+    """knobsの回数だけリトライ。失敗記録は errors に積み、WARNINGログにも出す。"""
     attempts = 1 + knobs["max_retries"]
     for i in range(attempts):
         try:
@@ -23,7 +49,9 @@ def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
                 span.set_attribute("tool.ok", True)
                 return out
         except Exception as e:
-            errors.append(f"{label}: attempt {i + 1}/{attempts} {type(e).__name__}")
+            msg = f"{label}: attempt {i + 1}/{attempts} {type(e).__name__}"
+            errors.append(msg)
+            logger.warning("source fetch failed: %s", msg)
             if i == attempts - 1:
                 break
             time.sleep(knobs["backoff_s"] * (i + 1))
@@ -34,6 +62,14 @@ def run_once(lat: float, lon: float, knobs: dict, runs_path: Path,
              now_iso: str | None = None, llm_fn=llm.chat,
              fetch_om=None, fetch_met=None) -> dict:
     """fetch_om/fetch_met はテスト注入用（既定は実ソース）。"""
+    # Conversations: 同じ場所の毎日の実行を1つの会話として集約
+    tracing.set_conversation(f"laundry-{lat}-{lon}")
+    # Crons: 開始〜終了を自動記録（例外はerror、正常returnはok）
+    with sentry_monitor(monitor_slug=MONITOR_SLUG, monitor_config=MONITOR_CONFIG):
+        return _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met)
+
+
+def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met) -> dict:
     now = now_iso or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     t0 = time.monotonic()
     errors: list = []
@@ -44,11 +80,14 @@ def run_once(lat: float, lon: float, knobs: dict, runs_path: Path,
         om = _fetch_with_retry(fetch_om, "open_meteo", knobs, errors)
         met = _fetch_with_retry(fetch_met, "met_norway", knobs, errors)
 
+        # trace_idはagentスパンの中で取る（3.xのspans-onlyモードでは
+        # トップレベルスパンが各自トレースを持つ。スパン外で取ると別IDになる）
         rec = {
             "ts": now,
             "lat": lat, "lon": lon,
             "open_meteo": om, "met_norway": met,
             "errors": errors,
+            "trace_id": _current_trace_id(),
         }
 
         # 指数（両ソースそれぞれ）と一致判定。片方欠けでももう一方で判定は出せる。
@@ -80,8 +119,10 @@ def run_once(lat: float, lon: float, knobs: dict, runs_path: Path,
                                   out["model"], out["finish"])
                 if (out["content"] or "").strip():
                     break
-                errors.append(f"llm: empty content (finish={out['finish']}, "
-                              f"out_tokens={out['output_tokens']}, attempt {attempt})")
+                msg = (f"llm: empty content (finish={out['finish']}, "
+                       f"out_tokens={out['output_tokens']}, attempt {attempt})")
+                errors.append(msg)
+                logger.warning("llm empty content: %s", msg)
         rec["message"] = (out["content"] or "").strip() or None
         rec["llm"] = {"model": out["model"],
                       "input_tokens": out["input_tokens"],

@@ -11,12 +11,37 @@
 """
 
 import json
+import logging
 import os
+import subprocess
+from pathlib import Path
 
 import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 
-RELEASE = "laundry-butler@0.1.0"
 AGENT_NAME = "Laundry Butler"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+logger = logging.getLogger("laundry_butler")
+
+
+def _git_sha() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=5,
+        )
+        return out.stdout.strip() or None if out.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def resolve_release() -> str:
+    """チェックリスト推奨: SENTRY_RELEASE > git SHA > 固定バージョン。"""
+    env = os.environ.get("SENTRY_RELEASE")
+    if env:
+        return env
+    sha = _git_sha()
+    return f"laundry-butler@{sha}" if sha else "laundry-butler@0.1.0"
 
 
 def init_sentry(dsn: str | None = None, environment: str = "local") -> bool:
@@ -27,13 +52,26 @@ def init_sentry(dsn: str | None = None, environment: str = "local") -> bool:
     sentry_sdk.init(
         dsn=dsn,
         environment=environment,
-        release=RELEASE,
+        release=resolve_release(),
         traces_sample_rate=1.0,  # 検証中は全量。運用では下げる（記事で明示）
         # 3.xのプライバシー制御: 自動計測が本文を送らないようにする。
         # 手動スパンはSDKがフィルタしないため、こちらでは本文を属性に入れない方針。
         data_collection={"gen_ai": {"inputs": False, "outputs": False}},
+        # WARNING以上のログをエラーの横に並べる（setup checklistのRecommended）
+        integrations=[LoggingIntegration(level=logging.WARNING,
+                                         event_level=logging.ERROR)],
+        _experiments={"agent_setup_complete": True},  # checklist完了の印
     )
     return True
+
+
+def set_conversation(conversation_id: str) -> None:
+    """Conversations: 毎日の実行を1つの会話として集約する（Bonus枠の要件）。"""
+    try:
+        from sentry_sdk.ai.utils import set_conversation_id
+        set_conversation_id(conversation_id)
+    except ImportError:
+        pass  # 古いSDKでは無い機能。無くても本体は動く
 
 
 def tool_span(tool_name: str):

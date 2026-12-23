@@ -4,6 +4,7 @@ crash-test は Sentry導入確認用の一時トリガ（SDKのinitを通った�
 """
 
 import argparse
+import logging
 import sys
 import time
 from pathlib import Path
@@ -24,6 +25,7 @@ def main(argv=None) -> int:
     sub.add_parser("crash-test", help="意図的な例外を1回投げる（導入確認用）")
     args = ap.parse_args(argv)
 
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     connected = tracing.init_sentry()
 
     if args.cmd == "crash-test":
