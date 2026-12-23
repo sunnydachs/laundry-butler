@@ -150,11 +150,27 @@ def _get_json(url: str, timeout: float = 15.0) -> dict:
             # Not modified: reuse cached body, update expiry
             _response_cache[url] = (cached[0], cached[1], cached[2])
             return cached[2]
+        if res.status >= 400:
+            # Don't try to parse error pages as JSON
+            raise ValueError(f"HTTP {res.status}: {res.read()[:200]}")
         body = res.read()
         encoding = res.headers.get("Content-Encoding", "")
-        if encoding == "gzip":
-            body = gzip.decompress(body)
-        data = json.loads(body.decode("utf-8"))
+        # Handle gzip, deflate, or raw
+        if encoding == "gzip" or (len(body) >= 2 and body[0] == 0x1f and body[1] == 0x8b):
+            try:
+                body = gzip.decompress(body)
+            except Exception:
+                pass
+        elif encoding == "deflate":
+            try:
+                import zlib
+                body = zlib.decompress(body, zlib.MAX_WBITS)  # zlib-wrapped deflate
+            except Exception:
+                pass
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except UnicodeDecodeError:
+            data = json.loads(body.decode("utf-8", errors="replace"))
         expires = _parse_expires(res.headers.get("Expires", ""))
         last_mod = res.headers.get("Last-Modified", "")
         _response_cache[url] = (expires, last_mod, data)

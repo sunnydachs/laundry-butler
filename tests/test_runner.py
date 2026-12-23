@@ -76,17 +76,18 @@ def test_both_sources_down_raises(tmp_path):
         raise AssertionError("all sources down should raise")
 
 
-def test_llm_failure_propagates_as_error(tmp_path):
+def test_llm_failure_recorded_but_run_completes(tmp_path):
+    """LLM failure is recorded in errors but run completes (non-fatal)."""
     def bad_llm(message):
         raise RuntimeError("NIM 500")
-    try:
-        runner.run_once(35.68, 139.76, dict(knobs.DEFAULTS), tmp_path / "runs.jsonl",
-                        now_iso=NOW, llm_fn=bad_llm,
-                        fetch_om=lambda *a: dict(OM), fetch_met=lambda *a: dict(MET))
-    except RuntimeError:
-        pass
-    else:
-        raise AssertionError("LLM failure should propagate for the trace to record")
+    runs = tmp_path / "runs.jsonl"
+    rec = runner.run_once(35.68, 139.76, dict(knobs.DEFAULTS), runs,
+                          now_iso=NOW, llm_fn=bad_llm,
+                          fetch_om=lambda *a: dict(OM), fetch_met=lambda *a: dict(MET))
+    assert rec["index"]["verdict"] == "外干しベスト"
+    assert any("llm: RuntimeError" in e for e in rec["errors"])
+    assert rec["message"] is None
+    assert rec["llm"]["finish"] == "error"
 
 
 if __name__ == "__main__":

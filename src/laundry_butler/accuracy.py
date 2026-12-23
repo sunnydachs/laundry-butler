@@ -93,29 +93,31 @@ def window_elapsed(ts_iso: str, hours: int = WINDOW_HOURS, now: datetime | None 
 
 def _send_verification_to_sentry(verification: dict, trace_id: str | None):
     """Send verification result to Sentry linked to the original trace.
-    
+
     Uses the trace_id as a tag so it appears connected in Sentry UI.
     """
     if not trace_id:
         return
     try:
-        with sentry_sdk.push_scope() as scope:
-            scope.set_tag("original_trace_id", trace_id)
-            scope.set_tag("verification.window_hours", verification.get("window_hours"))
-            scope.set_tag("verification.verdict", verification.get("verdict") or "undecided")
-            for src in ("open_meteo", "met_norway"):
-                if src in verification.get("errors", {}):
-                    mean_err = verification["errors"][src].get("mean")
-                    if mean_err is not None:
-                        scope.set_tag(f"verification.{src}_mean_error", mean_err)
-            sentry_sdk.capture_message(
-                f"Forecast verification: {verification.get('verdict', 'no verdict')} "
-                f"(window={verification.get('window_hours')}h)",
-                level="info"
-            )
-    except Exception:
-        # Never fail the verify command due to Sentry issues
-        pass
+        scope = sentry_sdk.new_scope()
+        scope.set_tag("original_trace_id", trace_id)
+        scope.set_tag("verification.window_hours", verification.get("window_hours"))
+        scope.set_tag("verification.verdict", verification.get("verdict") or "undecided")
+        for src in ("open_meteo", "met_norway"):
+            if src in verification.get("errors", {}):
+                mean_err = verification["errors"][src].get("mean")
+                if mean_err is not None:
+                    scope.set_tag(f"verification.{src}_mean_error", mean_err)
+        sentry_sdk.capture_message(
+            f"Forecast verification: {verification.get('verdict', 'no verdict')} "
+            f"(window={verification.get('window_hours')}h)",
+            level="info",
+            scope=scope
+        )
+    except Exception as e:
+        # Log but never fail the verify command due to Sentry issues
+        import logging
+        logging.getLogger("laundry_butler").warning("sentry verification send failed: %s", e)
 
 
 def verify_run(rec: dict, lat: float, lon: float,

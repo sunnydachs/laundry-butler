@@ -55,8 +55,24 @@ def test_golden_set_size():
 
 def test_llm_message_deterministic_constraints():
     """The LLM one-liner must be <= 40 chars, no punctuation symbols.
-    Checked against the last real run's message if available."""
+    Checked against actual runs.jsonl messages (if any)."""
     # Deterministic check on the SYSTEM prompt length claim
     from laundry_butler import llm
-    assert "40字以内" in llm.SYSTEM
+    assert "40文字以内" in llm.SYSTEM
     assert "記号" in llm.SYSTEM  # no-symbols instruction exists
+
+    # Validate actual outputs if runs.jsonl exists
+    runs_path = Path(__file__).resolve().parents[1] / "runs.jsonl"
+    if runs_path.exists():
+        import json
+        for line in runs_path.read_text().splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            msg = rec.get("message")
+            if msg:
+                # Check length
+                assert len(msg) <= 40, f"LLM message exceeds 40 chars: {len(msg)} - '{msg}'"
+                # Check no Japanese punctuation (、。) or common symbols
+                for ch in "、。.,!?":
+                    assert ch not in msg, f"LLM message contains forbidden symbol '{ch}': '{msg}'"

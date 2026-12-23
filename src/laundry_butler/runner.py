@@ -121,8 +121,7 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
         rec["index"] = chosen
 
         # LLM one-liner (single call; tokens recorded; bodies not in the trace
-        # except via set_messages below). Empty responses (reasoning budget
-        # exhaustion) are detected as real incidents and retried once.
+        # except via set_messages below). Empty responses and 429 are retried.
         brief = {
             "index": chosen,
             "sources": {k: rec.get(k) for k in ("open_meteo", "met_norway")},
@@ -132,8 +131,20 @@ def _run_body(lat, lon, knobs, runs_path, now_iso, llm_fn, fetch_om, fetch_met,
         prompt = json.dumps(brief, ensure_ascii=False)
         out = None
         with tracing.chat_span(llm.MODEL) as span:
-            for attempt in (1, 2):
-                out = llm_fn(prompt)
+            for attempt in (1, 2, 3):
+                try:
+                    out = llm_fn(prompt)
+                except Exception as e:
+                    if attempt == 3:
+                        errors.append(f"llm: {type(e).__name__}: {e}")
+                        logger.warning("llm error: %s", e)
+                        out = {"content": "", "input_tokens": 0, "output_tokens": 0,
+                               "model": llm.MODEL, "finish": "error"}
+                        break
+                    errors.append(f"llm: {type(e).__name__}: {e} (retry {attempt}/3)")
+                    logger.warning("llm error (retry): %s", e)
+                    time.sleep(2 * attempt)
+                    continue
                 tracing.set_usage(span, out["input_tokens"], out["output_tokens"],
                                   out["model"], out["finish"])
                 if (out["content"] or "").strip():

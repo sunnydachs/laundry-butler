@@ -2,7 +2,7 @@
 and re-runs the agent.
 
 Safety rules (also disclosed in the article):
-- Never touches code. Only the four keys in knobs.toml.
+- Never touches code. Only the two keys in knobs.toml.
 - Every change is printed as a before/after diff (human-reviewable).
 - After applying, the agent is re-run once; if the rerun still fails, the
   change is automatically reverted (one A/B cycle).
