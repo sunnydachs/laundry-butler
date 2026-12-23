@@ -26,6 +26,13 @@ def test_decide_maps_rate_limit_to_knobs():
     assert out["change"] == {"backoff_s": 5.0, "max_retries": 3}
 
 
+def test_decide_maps_httperror_to_knobs():
+    # 一時的上流障害もリトライ対象（恒久的エラーはrevertが面倒を見る）
+    issues = [{"title": "URLError: HTTPError: HTTP Error 400"}]
+    out = fixer.decide(issues, DEF)
+    assert out is not None and "backoff_s" in out["change"]
+
+
 def test_decide_no_downgrade_when_already_strict():
     issues = [{"title": "ReadTimeout from source"}]
     current = dict(DEF, backoff_s=10.0, max_retries=5)

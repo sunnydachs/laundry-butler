@@ -13,8 +13,10 @@ from pathlib import Path
 
 from laundry_butler import knobs, runner
 
-# どの障害シグナルをどのツマミに映射するか（v0はルールベース・決定的）
-RATE_LIMIT_SIGNALS = ("429", "too many requests", "timeout", "readtimeout")
+# どの障害シグナルをどのツマミに映射するか（v0はルールベース・決定的）。
+# HTTPErrorも対象: 一時的な上流障害は待ち+リトライで回復する。恒久的な
+# エラー(400等)は再実行でも失敗するため自動でrevertする（安全設計）。
+RETRY_SIGNALS = ("429", "too many requests", "timeout", "readtimeout", "httperror")
 
 
 def read_issues(org_project: str) -> list[dict]:
@@ -40,7 +42,7 @@ def decide(issues: list[dict], current: dict) -> dict | None:
     ダウングレードはしない（現値より緩い方向のみ）。
     """
     titles = " ".join(str(i.get("title", "")) for i in issues).lower()
-    if not any(s in titles for s in RATE_LIMIT_SIGNALS):
+    if not any(s in titles for s in RETRY_SIGNALS):
         return None
     change = {}
     if current["backoff_s"] < 5.0:
