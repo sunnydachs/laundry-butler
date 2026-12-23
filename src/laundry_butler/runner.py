@@ -53,6 +53,9 @@ def _fetch_with_retry(fetch, label: str, knobs: dict, errors: list):
             errors.append(msg)
             logger.warning("source fetch failed: %s", msg)
             if i == attempts - 1:
+                # 最終失敗はSentryのIssueにする（fixerが読める唯一の経路。
+                # スパンのerror.typeだけではIssueにならない）
+                sentry_sdk.capture_exception(e)
                 break
             time.sleep(knobs["backoff_s"] * (i + 1))
     return None

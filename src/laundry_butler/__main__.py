@@ -22,6 +22,18 @@ def main(argv=None) -> int:
     r.add_argument("--lat", type=float, default=DEFAULT_LAT)
     r.add_argument("--lon", type=float, default=DEFAULT_LON)
     r.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
+    v = sub.add_parser("verify", help="予報を実測と照合して accuracy.jsonl に追記（冪等）")
+    v.add_argument("--lat", type=float, default=DEFAULT_LAT)
+    v.add_argument("--lon", type=float, default=DEFAULT_LON)
+    v.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
+    v.add_argument("--out", type=Path, default=Path("accuracy.jsonl"))
+    fx = sub.add_parser("fix", help="Sentryの障害を読みツマミを直して再実行（既定はdry-run）")
+    fx.add_argument("--org-project", default="sunnydachs/laundry-butler")
+    fx.add_argument("--knobs", type=Path, default=Path("knobs.toml"))
+    fx.add_argument("--runs", type=Path, default=Path("runs.jsonl"))
+    fx.add_argument("--lat", type=float, default=DEFAULT_LAT)
+    fx.add_argument("--lon", type=float, default=DEFAULT_LON)
+    fx.add_argument("--apply", action="store_true", help="実際に変更を適用する")
     sub.add_parser("crash-test", help="意図的な例外を1回投げる（導入確認用）")
     args = ap.parse_args(argv)
 
@@ -31,6 +43,29 @@ def main(argv=None) -> int:
     if args.cmd == "crash-test":
         ts = int(time.time())
         raise ValueError(f"Sentry test error {ts}")
+
+    if args.cmd == "verify":
+        from laundry_butler import accuracy
+        results = accuracy.verify_file(args.runs, args.out, args.lat, args.lon)
+        if not results:
+            print("verify: nothing to verify (windows not elapsed or already done)")
+        for r in results:
+            print(f"verified {r['ts']}: verdict={r['verdict']} "
+                  f"om={r['errors'].get('open_meteo', {}).get('mean')} "
+                  f"met={r['errors'].get('met_norway', {}).get('mean')}")
+        return 0
+
+    if args.cmd == "fix":
+        from laundry_butler import fixer
+        out = fixer.run_fixer(args.org_project, args.knobs, args.runs,
+                              args.lat, args.lon, dry_run=not args.apply)
+        print(f"action: {out['action']} ({out.get('reason', '')})")
+        if out.get("before") is not None:
+            print("--- before ---")
+            print(out["before"], end="")
+            print("--- after ---")
+            print(out["after"], end="")
+        return 0
 
     k = knobs.load()
     rec = run_once(args.lat, args.lon, k, args.runs)
