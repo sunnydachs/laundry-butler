@@ -9,6 +9,7 @@ the same fixed mapping used for MET forecasts (0.5 mm/h = 100%).
 """
 
 import json
+import sentry_sdk
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -90,6 +91,33 @@ def window_elapsed(ts_iso: str, hours: int = WINDOW_HOURS, now: datetime | None 
     return now >= start + timedelta(hours=hours)
 
 
+def _send_verification_to_sentry(verification: dict, trace_id: str | None):
+    """Send verification result to Sentry linked to the original trace.
+    
+    Uses the trace_id as a tag so it appears connected in Sentry UI.
+    """
+    if not trace_id:
+        return
+    try:
+        with sentry_sdk.push_scope() as scope:
+            scope.set_tag("original_trace_id", trace_id)
+            scope.set_tag("verification.window_hours", verification.get("window_hours"))
+            scope.set_tag("verification.verdict", verification.get("verdict") or "undecided")
+            for src in ("open_meteo", "met_norway"):
+                if src in verification.get("errors", {}):
+                    mean_err = verification["errors"][src].get("mean")
+                    if mean_err is not None:
+                        scope.set_tag(f"verification.{src}_mean_error", mean_err)
+            sentry_sdk.capture_message(
+                f"Forecast verification: {verification.get('verdict', 'no verdict')} "
+                f"(window={verification.get('window_hours')}h)",
+                level="info"
+            )
+    except Exception:
+        # Never fail the verify command due to Sentry issues
+        pass
+
+
 def verify_run(rec: dict, lat: float, lon: float,
                fetch_actual_fn=fetch_actual) -> dict | None:
     """Verify one runs.jsonl row. None when the window has not elapsed yet.
@@ -108,6 +136,8 @@ def verify_run(rec: dict, lat: float, lon: float,
             out["errors"][key] = compare_to_actual(fc, actual)
     out["verdict"] = judge(out["errors"].get("open_meteo"), out["errors"].get("met_norway"))
     out["actual"] = actual
+    # Send to Sentry linked to the original trace
+    _send_verification_to_sentry(out, rec.get("trace_id"))
     return out
 
 
