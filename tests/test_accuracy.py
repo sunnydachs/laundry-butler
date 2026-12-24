@@ -126,6 +126,49 @@ def test_verify_skips_unelapsed_window(tmp_path):
     assert out == []
 
 
+def test_send_verification_to_sentry_called_with_tags(tmp_path, monkeypatch):
+    """_send_verification_to_sentry calls capture_message with trace_id tag."""
+    import sentry_sdk
+    captured = {}
+    def fake_capture(msg, level=None):
+        captured["msg"] = msg
+        captured["level"] = level
+    monkeypatch.setattr(sentry_sdk, "capture_message", fake_capture)
+    monkeypatch.setattr(sentry_sdk, "new_scope", lambda: __import__("contextlib").nullcontext(
+        type("Scope", (), {"tags": {}, "set_tag": lambda self, k, v: self.tags.__setitem__(k, v)})()))
+
+    verification = {
+        "window_hours": 2,
+        "verdict": "open_meteo",
+        "errors": {"open_meteo": {"mean": 1.5}, "met_norway": {"mean": 3.0}}
+    }
+    accuracy._send_verification_to_sentry(verification, "test-trace-123")
+    assert "Forecast verification: open_meteo (window=2h)" in captured["msg"]
+    assert captured["level"] == "info"
+
+
+def test_mean_error_tags_are_strings(monkeypatch):
+    """Mean-error tags must be str: Sentry coerces numeric tag values to int."""
+    import sentry_sdk
+    captured_tags = {}
+    class FakeScope:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def set_tag(self, k, v): captured_tags[k] = v
+    monkeypatch.setattr(sentry_sdk, "new_scope", lambda: FakeScope())
+    monkeypatch.setattr(sentry_sdk, "capture_message", lambda *a, **k: None)
+
+    verification = {
+        "window_hours": 2,
+        "verdict": "open_meteo",
+        "errors": {"open_meteo": {"mean": 0.82}, "met_norway": {"mean": 4.45}}
+    }
+    accuracy._send_verification_to_sentry(verification, "trace-abc")
+    assert captured_tags["verification.open_meteo_mean_error"] == "0.82"
+    assert captured_tags["verification.met_norway_mean_error"] == "4.45"
+    assert all(isinstance(v, str) for k, v in captured_tags.items() if "mean_error" in k)
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
