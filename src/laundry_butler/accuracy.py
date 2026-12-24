@@ -1,9 +1,12 @@
 """Accuracy verdicts: forecasts (2 sources) vs actuals (Open-Meteo past_days),
 compared under the same normalization.
 
-Definition of "actuals" (disclosed in the article): Open-Meteo reanalysis
-values, not ground-station observations. Both sources' forecasts are compared
-against the same 8-hour window under the same normalization. Actual
+Definition of "actuals" (disclosed in the article): Open-Meteo's own
+past-days model output (the same forecast API called with past_days=2),
+not ground-station observations - this may favor Open-Meteo. Both sources'
+forecasts are compared against the same window under the same
+normalization. The mean error mixes units (temp C, humidity %, wind m/s,
+precip %): it is a rough tiebreak, not a calibrated score. Actual
 precipitation arrives as mm amounts, so it is converted to probability with
 the same fixed mapping used for MET forecasts (0.5 mm/h = 100%).
 """

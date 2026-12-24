@@ -5,8 +5,9 @@ A two-source laundry-drying index agent, traced end-to-end with [Sentry Agent Tr
 It fetches weather from two free, keyless APIs (Open-Meteo, MET Norway), normalizes
 them into one schema (they disagree on units, timezone and vocabulary by default),
 computes a deterministic laundry score, asks an LLM for a one-line morning message,
-and **verifies its own forecasts** against reanalysis actuals — judging which source
-was closer, every cycle.
+and **verifies its own forecasts** against Open-Meteo's own past-days model
+data (not station observations - this may favor Open-Meteo) — judging which
+source was closer, every cycle.
 
 When Sentry shows tool failures, a bounded fixer reads the issues and adjusts
 exactly two knobs in `knobs.toml` (retry backoff and retry count) —

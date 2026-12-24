@@ -83,7 +83,7 @@ async function main() {
   </div>
   <h2>Two forecast sources, same normalization</h2>
   <div class="cards">${src("open_meteo", "Open-Meteo")}${src("met_norway", "MET Norway")}</div>
-  <h2>Forecast accuracy (window vs reanalysis)</h2>
+  <h2>Forecast accuracy (window vs Open-Meteo past-days model data)</h2>
   <table><tr><th>run (UTC)</th><th>Open-Meteo mean err</th><th>MET mean err</th><th>closer</th></tr>
   ${accRows || "<tr><td colspan=4 class=muted>no verified windows yet</td></tr>"}</table>
   <h2>Recent runs</h2>
