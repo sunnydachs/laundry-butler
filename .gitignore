@@ -9,4 +9,5 @@ runs.jsonl
 accuracy.jsonl
 docs/data.json
 knobs.toml
+article-draft.md
 !docs/data.json
