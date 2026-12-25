@@ -18,8 +18,10 @@ SYSTEM = (
     "1) 20 words or fewer\n"
     "2) No punctuation symbols (.,!?)\n"
     "3) State the conclusion first (outdoor drying or indoor drying)\n"
-    "Example: Best for outdoor drying zero rain both sources agree light wind\n"
-    "Example: Dry indoors thirty percent rain both sources agree humid air"
+    "4) Mention agreement only if the data says so. Never claim the sources "
+    "agree when they disagree.\n"
+    "Example: Best for outdoor drying zero rain light wind\n"
+    "Example: Dry indoors thirty percent rain humid air"
 )
 
 

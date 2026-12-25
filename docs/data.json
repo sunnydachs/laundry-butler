@@ -2,40 +2,40 @@
  "location": "Tokyo",
  "generated_from": "runs.jsonl",
  "latest": {
-  "ts": "2026-12-25T06:06:16Z",
+  "ts": "2026-12-25T07:10:49Z",
   "score": 0,
   "verdict": "部屋干し必至",
-  "message": "Dry indoors hundred percent rain both sources agree very humid cold air",
+  "message": "Dry indoors today sources disagree on rain risk one says certain downpour other says none",
   "sources": {
    "open_meteo": {
     "precip_prob": 100,
-    "humidity": 97.1,
-    "wind_ms": 1.2,
-    "temp_c": 5.1
+    "humidity": 97.0,
+    "wind_ms": 1.0,
+    "temp_c": 5.2
    },
    "met_norway": {
-    "precip_prob": 100.0,
-    "humidity": 95.4,
-    "wind_ms": 2.9,
-    "temp_c": 5.9
+    "precip_prob": 0.0,
+    "humidity": 96.2,
+    "wind_ms": 2.1,
+    "temp_c": 5.5
    }
   },
   "comparison": {
    "agreement": false,
    "max_diff": {
-    "precip_prob": 0.0,
-    "humidity": 1.7,
-    "wind_ms": 1.7,
-    "temp_c": 0.8
+    "precip_prob": 100.0,
+    "humidity": 0.8,
+    "wind_ms": 1.1,
+    "temp_c": 0.3
    }
   },
   "llm": {
    "model": "z-ai/glm-5.3-flash",
-   "input_tokens": 261,
-   "output_tokens": 14,
+   "input_tokens": 275,
+   "output_tokens": 18,
    "finish": "stop"
   },
-  "wall_ms": 10814,
+  "wall_ms": 19476,
   "n_errors": 0
  },
  "history": [
@@ -99,6 +99,15 @@
    "verdict": "部屋干し必至",
    "score_open_meteo": 0,
    "score_met_norway": 0,
+   "agree": false,
+   "n_errors": 0
+  },
+  {
+   "ts": "2026-12-25T07:10:49Z",
+   "score": 0,
+   "verdict": "部屋干し必至",
+   "score_open_meteo": 0,
+   "score_met_norway": 50,
    "agree": false,
    "n_errors": 0
   }

@@ -96,7 +96,8 @@ async function main() {
   <h2>Forecast accuracy (window vs Open-Meteo past-days model data)</h2>
   <table><tr><th>run (UTC)</th><th>Open-Meteo mean err</th><th>MET mean err</th><th>closer</th></tr>
   ${accRows || "<tr><td colspan=4 class=muted>no verified windows yet</td></tr>"}</table>
-  <p class="muted">Mean error mixes °C, % and m/s. A rough hint, not a calibrated score.</p>
+  <p class="muted">Mean error mixes °C, % and m/s. A rough hint, not a calibrated score.
+  These rows come from runs a few minutes apart, so they are not independent samples.</p>
   <h2>Recent runs</h2>
   <table><tr><th>run (UTC)</th><th>OM score</th><th>MET score</th><th>chosen</th><th>errors</th></tr>
   ${histRows}</table>
