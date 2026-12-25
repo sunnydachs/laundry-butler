@@ -2,7 +2,7 @@
 
 This is the eval layer per the Anthropic evals guide: a golden dataset of
 input->expected-verdict pairs, graded by code (not LLM). The LLM one-liner
-is separately checked for deterministic constraints (40 chars, no symbols).
+is separately checked for deterministic constraints (20 words, no symbols).
 
 Run: pytest tests/test_golden_eval.py -v
 """
@@ -54,12 +54,13 @@ def test_golden_set_size():
 
 
 def test_llm_message_deterministic_constraints():
-    """The LLM one-liner must be <= 40 chars, no punctuation symbols.
-    Checked against actual runs.jsonl messages (if any)."""
-    # Deterministic check on the SYSTEM prompt length claim
+    """The LLM one-liner must be <= 20 words (English), no punctuation symbols.
+    Checked against actual runs.jsonl messages (if any). Old Japanese lines
+    stay in runs.jsonl but are skipped here (the dashboard hides them)."""
+    # Deterministic check on the SYSTEM prompt constraints
     from laundry_butler import llm
-    assert "40文字以内" in llm.SYSTEM
-    assert "記号" in llm.SYSTEM  # no-symbols instruction exists
+    assert "20 words or fewer" in llm.SYSTEM
+    assert "No punctuation symbols" in llm.SYSTEM  # no-symbols instruction exists
 
     # Validate actual outputs if runs.jsonl exists
     runs_path = Path(__file__).resolve().parents[1] / "runs.jsonl"
@@ -70,9 +71,10 @@ def test_llm_message_deterministic_constraints():
                 continue
             rec = json.loads(line)
             msg = rec.get("message")
-            if msg:
-                # Check length
-                assert len(msg) <= 40, f"LLM message exceeds 40 chars: {len(msg)} - '{msg}'"
+            if msg and not any("\u3040" <= ch <= "\u9fff" for ch in msg):
+                # English messages only (pre-2026-12-24 lines were Japanese)
+                n_words = len(msg.split())
+                assert n_words <= 20, f"LLM message exceeds 20 words: {n_words} - '{msg}'"
                 # Check no Japanese punctuation (、。) or common symbols
                 for ch in "、。.,!?":
                     assert ch not in msg, f"LLM message contains forbidden symbol '{ch}': '{msg}'"

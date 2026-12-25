@@ -2,131 +2,137 @@
  "location": "Tokyo",
  "generated_from": "runs.jsonl",
  "latest": {
-  "ts": "2026-12-23T05:05:59Z",
-  "score": 90,
-  "verdict": "外干しベスト",
-  "message": "洗濯日和、外干し推奨。降水確率ゼロで両予報一致、風は弱め。湿度にやや差があるが乾きやすい朝です。",
+  "ts": "2026-12-25T06:06:16Z",
+  "score": 0,
+  "verdict": "部屋干し必至",
+  "message": "Dry indoors hundred percent rain both sources agree very humid cold air",
   "sources": {
    "open_meteo": {
-    "precip_prob": 0,
-    "humidity": 49.5,
-    "wind_ms": 0.6,
-    "temp_c": 12.2
+    "precip_prob": 100,
+    "humidity": 97.1,
+    "wind_ms": 1.2,
+    "temp_c": 5.1
    },
    "met_norway": {
-    "precip_prob": 0.0,
-    "humidity": 66.3,
-    "wind_ms": 1.4,
-    "temp_c": 10.4
+    "precip_prob": 100.0,
+    "humidity": 95.4,
+    "wind_ms": 2.9,
+    "temp_c": 5.9
    }
   },
   "comparison": {
    "agreement": false,
    "max_diff": {
     "precip_prob": 0.0,
-    "humidity": 16.8,
-    "wind_ms": 0.8,
-    "temp_c": 1.8
+    "humidity": 1.7,
+    "wind_ms": 1.7,
+    "temp_c": 0.8
    }
   },
   "llm": {
    "model": "z-ai/glm-5.3-flash",
-   "input_tokens": 224,
-   "output_tokens": 44,
+   "input_tokens": 261,
+   "output_tokens": 14,
    "finish": "stop"
   },
-  "wall_ms": 3373,
+  "wall_ms": 10814,
   "n_errors": 0
  },
  "history": [
   {
-   "ts": "2026-12-23T01:23:56Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-23T09:48:56Z",
+   "score": 63,
+   "verdict": "外干しOK",
+   "score_open_meteo": 63,
+   "score_met_norway": 69,
    "agree": false,
-   "n_errors": 0
+   "n_errors": 3
   },
   {
-   "ts": "2026-12-23T01:24:47Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-23T09:49:39Z",
+   "score": 63,
+   "verdict": "外干しOK",
+   "score_open_meteo": 63,
+   "score_met_norway": 69,
    "agree": false,
-   "n_errors": 0
+   "n_errors": 3
   },
   {
-   "ts": "2026-12-23T01:42:42Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-23T09:50:14Z",
+   "score": 63,
+   "verdict": "外干しOK",
+   "score_open_meteo": 63,
+   "score_met_norway": 69,
    "agree": false,
-   "n_errors": 0
+   "n_errors": 3
   },
   {
-   "ts": "2026-12-23T01:43:15Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-23T09:52:02Z",
+   "score": 63,
+   "verdict": "外干しOK",
+   "score_open_meteo": 63,
+   "score_met_norway": 69,
    "agree": false,
-   "n_errors": 0
+   "n_errors": 3
   },
   {
-   "ts": "2026-12-23T01:46:08Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-23T09:53:12Z",
+   "score": 63,
+   "verdict": "外干しOK",
+   "score_open_meteo": 63,
+   "score_met_norway": 69,
    "agree": false,
-   "n_errors": 0
+   "n_errors": 3
   },
   {
-   "ts": "2026-12-23T01:48:12Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-25T06:05:35Z",
+   "score": 0,
+   "verdict": "部屋干し必至",
+   "score_open_meteo": 0,
+   "score_met_norway": 0,
    "agree": false,
-   "n_errors": 0
+   "n_errors": 3
   },
   {
-   "ts": "2026-12-23T02:34:49Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
-   "agree": false,
-   "n_errors": 0
-  },
-  {
-   "ts": "2026-12-23T03:34:33Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 99,
-   "agree": false,
-   "n_errors": 0
-  },
-  {
-   "ts": "2026-12-23T05:05:59Z",
-   "score": 90,
-   "verdict": "外干しベスト",
-   "score_open_meteo": 90,
-   "score_met_norway": 100,
+   "ts": "2026-12-25T06:06:16Z",
+   "score": 0,
+   "verdict": "部屋干し必至",
+   "score_open_meteo": 0,
+   "score_met_norway": 0,
    "agree": false,
    "n_errors": 0
   }
  ],
  "accuracy": [
   {
-   "ts": "2026-12-23T05:05:59Z",
+   "ts": "2026-12-23T09:48:56Z",
    "verdict": "open_meteo",
-   "mean_open_meteo": 0.55,
-   "mean_met_norway": 4.35
+   "mean_open_meteo": 0.82,
+   "mean_met_norway": 4.45
+  },
+  {
+   "ts": "2026-12-23T09:49:39Z",
+   "verdict": "open_meteo",
+   "mean_open_meteo": 0.82,
+   "mean_met_norway": 4.45
+  },
+  {
+   "ts": "2026-12-23T09:50:14Z",
+   "verdict": "open_meteo",
+   "mean_open_meteo": 0.82,
+   "mean_met_norway": 4.45
+  },
+  {
+   "ts": "2026-12-23T09:52:02Z",
+   "verdict": "open_meteo",
+   "mean_open_meteo": 0.82,
+   "mean_met_norway": 4.45
+  },
+  {
+   "ts": "2026-12-23T09:53:12Z",
+   "verdict": "open_meteo",
+   "mean_open_meteo": 0.82,
+   "mean_met_norway": 4.45
   }
  ],
  "knobs": {

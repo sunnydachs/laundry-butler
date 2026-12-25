@@ -9,16 +9,17 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = "z-ai/glm-5.3-flash"
 OPENROUTER_MODEL = "google/gemma-4-26b-a4b-it:free"  # fallback model
 
-# System prompt is Japanese by design: this agent serves Japanese users.
+# System prompt is English as of 2026-12-24 (the public dashboard shows English
+# only). Internal verdict values stay Japanese; tests pin them.
 SYSTEM = (
-    "あなたは洗濯指数係。与えられた指数と2つの予報ソースの比較から、"
-    "朝の一言を日本語で返す。厳守ルール:\n"
-    "1) 40文字以内（句読点・記号も含む）\n"
-    "2) 句読点（、。）は使わない\n"
-    "3) 記号（.,!?）は使わない\n"
-    "4) 結論（外干し/部屋干し）を最初に言う\n"
-    "例: 外干しベスト 降水確率ゼロ 両予報一致 風弱め 湿度やや差あり\n"
-    "例: 部屋干し推奨 降水30パーセント 両予報一致 風弱め 湿度高め"
+    "You are a laundry-drying advisor for Tokyo. Given a drying index and a "
+    "two-source weather comparison, write one short morning line in English.\n"
+    "Rules:\n"
+    "1) 20 words or fewer\n"
+    "2) No punctuation symbols (.,!?)\n"
+    "3) State the conclusion first (outdoor drying or indoor drying)\n"
+    "Example: Best for outdoor drying zero rain both sources agree light wind\n"
+    "Example: Dry indoors thirty percent rain both sources agree humid air"
 )
 
 

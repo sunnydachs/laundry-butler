@@ -26,6 +26,8 @@
   pre { padding: 10px; overflow-x: auto; font-size: .85rem; }
   a { color: #7ab8ff; }
   .warn { color: #ffc98a; }
+  details { margin-top: 1rem; }
+  summary { cursor: pointer; color: #9fb3d1; font-size: 1.05rem; }
 </style>
 </head>
 <body>
@@ -36,15 +38,17 @@ One agent, two free weather APIs, one judge. Every run is traced with Sentry Age
 <script>
 const f = (x, d = 1) => (x === null || x === undefined) ? "—" : Number(x).toFixed(d);
 function esc(s) { const d = document.createElement("div"); d.textContent = String(s ?? ""); return d.innerHTML; }
-// Verdicts are Japanese by design (the agent serves Japanese users).
-// English labels are shown alongside for the international audience.
+// Internal verdict values stay Japanese (tests pin them); the page shows only
+// the English label. Unknown values render as — .
 const VERDICT_EN = {
-  "外干しベスト": "outdoor drying — best",
-  "外干しOK": "outdoor drying — OK",
-  "部屋干し推奨": "indoor drying — recommended",
-  "部屋干し必至": "indoor drying — mandatory",
+  "外干しベスト": "Best for outdoor drying",
+  "外干しOK": "OK to dry outside",
+  "部屋干し推奨": "Indoor drying recommended",
+  "部屋干し必至": "Dry indoors",
 };
-const vlabel = v => esc(v) + (VERDICT_EN[v] ? ` <span class="muted">(${VERDICT_EN[v]})</span>` : "");
+const vlabel = v => VERDICT_EN[v] ? esc(VERDICT_EN[v]) : "—";
+// Japanese text (old LLM lines) is never shown on this page.
+const hasJapanese = s => /[\u3040-\u30ff\u4e00-\u9fff]/.test(String(s ?? ""));
 
 async function main() {
   const r = await fetch("./data.json");
@@ -52,6 +56,10 @@ async function main() {
   document.getElementById("loc").textContent = d.location || "…";
   const L = d.latest;
   if (!L) { document.getElementById("content").innerHTML = "<p>No runs yet.</p>"; return; }
+
+  const jst = new Date(L.ts).toLocaleString("en-GB", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).replace(",", "");
 
   const src = (name, label) => {
     const m = L.sources[name];
@@ -67,30 +75,34 @@ async function main() {
     `<tr><td>${esc(a.ts.slice(0, 16).replace("T", " "))}</td>
      <td>${f(a.mean_open_meteo, 2)}</td><td>${f(a.mean_met_norway, 2)}</td>
      <td>${esc(a.verdict ?? "—")}</td></tr>`).join("");
-  const histRows = (d.history || []).slice().reverse().map(h =>
+  const histRows = (d.history || []).slice().reverse().slice(0, 3).map(h =>
     `<tr><td>${esc(h.ts.slice(5, 16).replace("T", " "))}</td>
-     <td>${h.score_open_meteo ?? "—"}</td><td>${h.score_met_norway ?? "—"}</td>
+     <td>${h.score_open_meteo ?? "—"}<\/td><td>${h.score_met_norway ?? "—"}</td>
      <td>${h.score} — ${vlabel(h.verdict)}</td>
      <td>${h.n_errors ? `<span class="warn">${h.n_errors}</span>` : "0"}</td></tr>`).join("");
   const k = d.knobs || {};
+  const message = (L.message && !hasJapanese(L.message)) ? esc(L.message) : "";
 
   document.getElementById("content").innerHTML = `
   <div class="hero">
     <div class="score">${L.score}</div>
     <div><div class="verdict">${vlabel(L.verdict)}</div>
-    <div class="muted">${esc(L.message ?? "")}</div>
-    <div class="muted">${esc(L.ts.replace("T", " "))} UTC · ${(L.wall_ms / 1000).toFixed(1)}s · tokens in/out ${L.llm?.input_tokens ?? "—"}/${L.llm?.output_tokens ?? "—"} · ${badge}</div></div>
+    <div class="muted">${message}</div>
+    <div class="muted">Last run: ${esc(L.ts.replace("T", " "))} UTC (${jst} JST) · ${(L.wall_ms / 1000).toFixed(1)}s · tokens in/out ${L.llm?.input_tokens ?? "—"}/${L.llm?.output_tokens ?? "—"} · ${badge}</div>
+    <div class="muted">Updated manually. See the timestamp for the last run.</div></div>
   </div>
   <h2>Two forecast sources, same normalization</h2>
   <div class="cards">${src("open_meteo", "Open-Meteo")}${src("met_norway", "MET Norway")}</div>
   <h2>Forecast accuracy (window vs Open-Meteo past-days model data)</h2>
   <table><tr><th>run (UTC)</th><th>Open-Meteo mean err</th><th>MET mean err</th><th>closer</th></tr>
   ${accRows || "<tr><td colspan=4 class=muted>no verified windows yet</td></tr>"}</table>
+  <p class="muted">Mean error mixes °C, % and m/s. A rough hint, not a calibrated score.</p>
   <h2>Recent runs</h2>
   <table><tr><th>run (UTC)</th><th>OM score</th><th>MET score</th><th>chosen</th><th>errors</th></tr>
   ${histRows}</table>
-  <h2>Current knobs (the only file the fixer may edit)</h2>
+  <details><summary>Current knobs (the only file the fixer may edit)</summary>
   <pre>backoff_s = ${k.backoff_s}   max_retries = ${k.max_retries}</pre>
+  </details>
   <p class="muted">Every run and this page's numbers come from the same runs.jsonl.
   Traces, conversations and model costs live in <a href="https://sunnydachs.sentry.io" rel="noopener">Sentry</a>.
   Weather data: <a href="https://api.met.no/" rel="noopener">MET Norway</a> (CC BY 4.0) ·

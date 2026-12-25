@@ -18,7 +18,7 @@ never code — re-runs, and reverts the change if the rerun still fails.
 - `src/laundry_butler/` — the agent: `run` (one cycle), `verify` (forecast vs
   actual), `fix` (self-repair), `export` (public dashboard data)
 - `docs/` — the static dashboard ([live](https://sunnydachs.github.io/laundry-butler/))
-- `tests/` — 57 tests, all offline (network mocked)
+- `tests/` — all offline (network mocked)
 
 ## Sentry surfaces in use
 
