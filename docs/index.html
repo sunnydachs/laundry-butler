@@ -88,7 +88,7 @@ async function main() {
     <div class="score">${L.score}</div>
     <div><div class="verdict">${vlabel(L.verdict)}</div>
     <div class="muted">${message}</div>
-    <div class="muted">Last run: ${esc(L.ts.replace("T", " "))} UTC (${jst} JST) · ${(L.wall_ms / 1000).toFixed(1)}s · tokens in/out ${L.llm?.input_tokens ?? "—"}/${L.llm?.output_tokens ?? "—"} · ${badge}</div>
+    <div class="muted">Last run: ${esc(L.ts.replace("T", " ").replace("Z", ""))} UTC (${jst} JST) · ${(L.wall_ms / 1000).toFixed(1)}s · tokens in/out ${L.llm?.input_tokens ?? "—"}/${L.llm?.output_tokens ?? "—"} · ${badge}</div>
     <div class="muted">Updated manually. See the timestamp for the last run.</div></div>
   </div>
   <h2>Two forecast sources, same normalization</h2>
