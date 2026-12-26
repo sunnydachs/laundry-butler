@@ -4,7 +4,7 @@ Span hierarchy:
     invoke_agent Laundry Butler  (gen_ai.invoke_agent)
       ├── execute_tool open_meteo  (gen_ai.execute_tool)
       ├── execute_tool met_norway  (gen_ai.execute_tool)
-      └── chat z-ai/glm-5.3-flash  (gen_ai.chat)
+      └── chat <model>  (gen_ai.chat)
 
 Privacy: by default, prompt bodies and LLM output are NOT recorded as
 attributes. What IS always recorded: model name, token counts, finish
@@ -91,7 +91,7 @@ def tool_span(tool_name: str):
     )
 
 
-def chat_span(model: str, provider: str = "nim"):
+def chat_span(model: str, provider: str = "primary"):
     return _span(
         name=f"chat {model}",
         attrs={

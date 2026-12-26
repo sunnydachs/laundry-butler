@@ -39,7 +39,8 @@ def base64_ok(data_url):
 def test_ask_retries_on_503_then_succeeds(tmp_path, monkeypatch):
     p = tmp_path / "shot.png"
     p.write_bytes(PNG)
-    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    monkeypatch.setenv("VISION_PRIMARY_KEY", "test-key")
+    monkeypatch.setenv("VISION_PRIMARY_URL", "https://example.test/v1/chat/completions")
     calls = {"n": 0}
 
     class Res:
@@ -69,7 +70,8 @@ def test_ask_retries_on_503_then_succeeds(tmp_path, monkeypatch):
 def test_ask_raises_on_permanent_error(tmp_path, monkeypatch):
     p = tmp_path / "shot.png"
     p.write_bytes(PNG)
-    monkeypatch.setenv("NVIDIA_API_KEY", "test-key")
+    monkeypatch.setenv("VISION_PRIMARY_KEY", "test-key")
+    monkeypatch.setenv("VISION_PRIMARY_URL", "https://example.test/v1/chat/completions")
 
     def fake_urlopen(req, timeout=120):
         raise vs.urllib.error.HTTPError(req.full_url, 404, "no model", {}, None)

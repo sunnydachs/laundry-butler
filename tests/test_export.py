@@ -17,7 +17,7 @@ RUN = {"ts": "2026-12-23T02:00:00Z",
        "comparison": {"agreement": False, "max_diff": {"humidity": 5.0}},
        "index": {"score": 88, "verdict": "外干しベスト"},
        "message": "乾きます",
-       "llm": {"model": "z-ai/glm-5.3-flash", "input_tokens": 200, "output_tokens": 60,
+       "llm": {"model": "open-weight-model", "input_tokens": 200, "output_tokens": 60,
                "finish": "stop"},
        "errors": [], "wall_ms": 3000, "trace_id": "deadbeef"}
 

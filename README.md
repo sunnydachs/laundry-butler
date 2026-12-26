@@ -30,8 +30,9 @@ never code — re-runs, and reverts the change if the rerun still fails.
 
 ## Model
 
-`z-ai/glm-5.3-flash` via NVIDIA NIM (free tier) for the one-line message;
-everything else is deterministic Python.
+an open-weight model on a free-tier API for the one-line message — the
+model id and endpoints come from `LAUNDRY_*` environment variables, so any
+OpenAI-compatible chat API works. Everything else is deterministic Python.
 
 ## Attribution
 

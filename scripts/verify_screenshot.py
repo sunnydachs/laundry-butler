@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""スクショ検証: NIMのvisionモデルに画像を読ませ、チェック可能な質問に答えさせる。
+"""スクショ検証: 一次提供元のvisionモデルに画像を読ませ、チェック可能な質問に答えさせる。
 
  vision-image-reading スキルの実証済みレシピ（2026-10-06実測・2026-12-23公式可用性再確認）:
 - データURL方式（OpenAI互換・ヘッドレスで動く）
-- 既定モデル nvidia/nemotron-3-nano-omni-30b-a3b-reasoning（1-8秒・高精度）
+- 既定モデルは環境変数 VISION_PRIMARY_MODEL / VISION_FALLBACK_MODEL で指定
 - 503/500/429は一時障害 → バックオフ付きリトライ。1回の失敗は死ではない
 - 質問は「正解がわかる形」で出し、答えを検定する（リーダーを信じない）
 - 項目は番号付きで要求する（一部だけ答えて残りを黙って省く模型があるため）
 
 使い方:
   python scripts/verify_screenshot.py shot.png --question "1. score number 2. verdict text"
-  python scripts/verify_screenshot.py a.png b.png --model nvidia/nemotron-3.5-super-vl-120b-a12b
+  python scripts/verify_screenshot.py a.png b.png --model <vision-model>  # モデルIDは環境変数で指定
 """
 
 import argparse
@@ -23,13 +23,13 @@ import time
 import urllib.error
 import urllib.request
 
-NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
-# 実測(2026-12-23): NVIDIA側のcontent safety screeningが落ちていると、NIM直結も
-# OpenRouterのnvidia/*も一括で503になる（raw errorに "content safety screening
-# is temporarily unavailable"）。その場合は非NVIDIA経由へフォールバックする。
-OPENROUTER_MODEL = "particle-ai/particle-1:free"  # 無料・6.8s・実画像の読み取りを検定済み
+PRIMARY_URL = os.environ.get("VISION_PRIMARY_URL", "")
+FALLBACK_URL = os.environ.get("VISION_FALLBACK_URL", "")
+DEFAULT_MODEL = os.environ.get("VISION_PRIMARY_MODEL", "")
+# 実測(2026-12-23): 一次提供元側のcontent safety screeningが落ちていると、直結も
+# 提供元側の障害で一括503になる（raw errorに "content safety screening
+# is temporarily unavailable"）。その場合は別経由へフォールバックする。
+FALLBACK_MODEL = os.environ.get("VISION_FALLBACK_MODEL", "")
 RETRY_CODES = (503, 500, 429)
 MAX_EDGE = 2400  # これを超える画像は縮小（503/500対策・スキル実測）
 
@@ -60,22 +60,22 @@ def build_payload(image_paths: list[str], question: str, model: str) -> dict:
 
 
 def ask(image_paths: list[str], question: str, model: str = DEFAULT_MODEL,
-        attempts: int = 5, key: str | None = None, provider: str = "nim") -> dict:
+        attempts: int = 5, key: str | None = None, provider: str = "primary") -> dict:
     """1リクエスト。一時障害はバックオフ付きリトライ。最終失敗は例外。
 
-    provider="openrouter" はNVIDIA側障害時のフォールバック（非NVIDIA経由の
-    無料visionモデルへ。鍵はOPENROUTER_API_KEY）。
+    provider="fallback" は一次提供元側障害時のフォールバック（別経由の
+    無料visionモデルへ。鍵はVISION_FALLBACK_KEY）。
     """
-    if provider == "openrouter":
-        key = key or os.environ.get("OPENROUTER_API_KEY")
+    if provider == "fallback":
+        key = key or os.environ.get("VISION_FALLBACK_KEY")
         if not key:
-            raise RuntimeError("OPENROUTER_API_KEY is not set")
-        url, model = OPENROUTER_URL, (model if model != DEFAULT_MODEL else OPENROUTER_MODEL)
+            raise RuntimeError("VISION_FALLBACK_KEY is not set")
+        url, model = FALLBACK_URL, (model if model != DEFAULT_MODEL else FALLBACK_MODEL)
     else:
-        key = key or os.environ.get("NVIDIA_API_KEY")
+        key = key or os.environ.get("VISION_PRIMARY_KEY")
         if not key:
-            raise RuntimeError("NVIDIA_API_KEY is not set")
-        url = NIM_URL
+            raise RuntimeError("VISION_PRIMARY_KEY is not set")
+        url = PRIMARY_URL
     payload = build_payload(image_paths, question, model)
     last_err = None
     for i in range(attempts):
@@ -97,7 +97,7 @@ def ask(image_paths: list[str], question: str, model: str = DEFAULT_MODEL,
                 time.sleep(8 * (i + 1))
                 continue
             raise
-    raise RuntimeError(f"NIM vision failed after {attempts} attempts: {last_err}")
+    raise RuntimeError(f"vision call failed after {attempts} attempts: {last_err}")
 
 
 def main(argv=None) -> int:
@@ -106,8 +106,8 @@ def main(argv=None) -> int:
     ap.add_argument("--question", required=True,
                     help="番号付きの質問（正解が検定できる形で聞く）")
     ap.add_argument("--model", default=DEFAULT_MODEL)
-    ap.add_argument("--provider", default="nim", choices=("nim", "openrouter"),
-                    help="openrouter はNVIDIA側が503のときのフォールバック")
+    ap.add_argument("--provider", default="primary", choices=("primary", "fallback"),
+                    help="一次提供元が503のときのフォールバック")
     args = ap.parse_args(argv)
     out = ask(args.images, args.question, args.model, provider=args.provider)
     print(f"model: {out['model']} finish: {out['finish']}")

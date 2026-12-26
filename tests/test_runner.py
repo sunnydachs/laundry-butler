@@ -79,7 +79,7 @@ def test_both_sources_down_raises(tmp_path):
 def test_llm_failure_recorded_but_run_completes(tmp_path):
     """LLM failure is recorded in errors but run completes (non-fatal)."""
     def bad_llm(message):
-        raise RuntimeError("NIM 500")
+        raise RuntimeError("provider 500")
     runs = tmp_path / "runs.jsonl"
     rec = runner.run_once(35.68, 139.76, dict(knobs.DEFAULTS), runs,
                           now_iso=NOW, llm_fn=bad_llm,

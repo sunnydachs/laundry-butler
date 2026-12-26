@@ -30,7 +30,7 @@
    }
   },
   "llm": {
-   "model": "z-ai/glm-5.3-flash",
+   "model": "open-weight-model",
    "input_tokens": 275,
    "output_tokens": 18,
    "finish": "stop"
